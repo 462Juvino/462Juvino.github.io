@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Conheça o Anagrama Live da RDM Studio e libere o acesso pela sua conta para desafiar o chat.">
+  <title>Anagrama Live — RDM Studio</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="rdm-pages.css">
+</head>
+<body class="theme-portifolio game-access-page">
+  <header>
+    <a href="index.html" class="btn-voltar">← Voltar ao RDM Studio</a>
+    <a href="index.html" aria-label="RDM Studio — página inicial"><img src="imagens/logo.png" alt="RDM Studio"></a>
+  </header>
+
+  <main>
+    <div class="game-hero">
+      <img class="game-cover" src="imagens/anagrama.jpg" alt="Capa do jogo Anagrama Live">
+      <div class="game-hero-copy">
+        <span class="eyebrow">NOVIDADE · DESAFIO PARA LIVE</span>
+        <h1>Anagrama Live</h1>
+        <p>O chat entra na partida: descubra palavras com as letras embaralhadas e acompanhe os acertos da comunidade durante a live.</p>
+      </div>
+    </div>
+
+    <section>
+      <h2>Uma experiência independente, com acesso pela sua conta</h2>
+      <p>O jogo abre em uma página própria, preparada para uso como cena de navegador no OBS. Esta página do RDM Studio verifica sua conta e a licença antes de liberar o botão para jogar.</p>
+      <p>O plano gratuito mantém a escolha de um jogo do catálogo por mês, com sessões de até duas horas por período de 24 horas. Os planos pagos liberam todos os jogos durante a validade da licença.</p>
+    </section>
+
+    <div id="game-access-area" data-game-id="anagrama" data-game-url="https://462juvino.github.io/ANAGRAMA_RDM/" aria-live="polite">
+      <p class="access-message">Verificando sua conta e o acesso ao jogo…</p>
+    </div>
+    <p class="access-note">Ao continuar, o Anagrama Live será aberto em outra aba no site independente do jogo.</p>
+  </main>
+
+  <footer>&copy; 2026 RDM Studio.</footer>
+  <script type="module" src="game-access.js"></script>
+</body>
+</html>
