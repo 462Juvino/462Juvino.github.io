@@ -433,3 +433,9 @@ body:not(.home-page) blockquote { max-width: 100%; overflow-x: auto; }
 @media (max-width: 370px) {
   .game-access-page > main .game-hero { grid-template-columns: 66px minmax(0, 1fr); gap: 12px; }
 }
+
+.conteudo-jogo{background:var(--card-bg,#1e293b);padding:30px;border-radius:15px;text-align:left;margin:0 auto 40px;line-height:1.6;max-width:900px}
+.conteudo-jogo h2{color:var(--destaque,#38bdf8);margin:26px 0 10px}
+.conteudo-jogo h2:first-child{margin-top:0}
+.conteudo-jogo p,.conteudo-jogo li{color:#cbd5e1}
+.conteudo-jogo ol,.conteudo-jogo ul{padding-left:22px}

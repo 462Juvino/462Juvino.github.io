@@ -3,10 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BrainBom - RDM Studio</title>
     <link rel="stylesheet" href="style.css">
 
     <link rel="stylesheet" href="rdm-pages.css">
+<title>BrainBom para live no TikTok | RDM Studio</title>
+<meta name="description" content="Como funciona o BrainBom da RDM Studio: o chat joga comentando e mandando presentes. Comandos, passo a passo de configuração, dicas para o apresentador e perguntas frequentes.">
+<link rel="canonical" href="https://462juvino.github.io/brainbom.html">
+<meta property="og:title" content="BrainBom para live no TikTok | RDM Studio">
+<meta property="og:description" content="Como funciona o BrainBom da RDM Studio: o chat joga comentando e mandando presentes. Comandos, passo a passo de configuração, dicas para o apresentador e perguntas frequentes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://462juvino.github.io/brainbom.html">
+<meta property="og:image" content="https://462juvino.github.io/imagens/logo.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body class="theme-portifolio" style="--bg-color: #1e1b4b; --card-bg: #312e81; --destaque: #a855f7; --hover-destaque: #9333ea;">
     <header style="padding: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--destaque);">
@@ -18,16 +26,37 @@
         <img src="imagens/brain.png" alt="Logo BrainBom" style="max-width: 250px; border-radius: 25px; margin: 20px auto; display: block; box-shadow: 0 10px 30px rgba(0,0,0,0.6);">
         <h1 style="margin-bottom: 40px;">BRAINBOM</h1>
 
-        <section style="background: var(--card-bg); padding: 30px; border-radius: 15px; text-align: left; margin-bottom: 40px; line-height: 1.6;">
-            <h2 style="margin-top: 0; color: var(--destaque);">DESAFIO MENTAL E LÓGICA</h2>
-            <p>O <strong>BrainBom & Anagrama</strong> é um software duplo desenvolvido pela RDM Studio focado em retenção de audiência através de desafios cognitivos. Projetado para transmissões ao vivo no TikTok e outras plataformas, este jogo transforma o chat em um verdadeiro painel de controle, onde os espectadores precisam usar raciocínio lógico e velocidade para desarmar ameaças virtuais ou decifrar enigmas complexos.</p>
-
-            <h3 style="color: #fff; margin-top: 25px;">Como Funciona a Interação?</h3>
-            <p>A mecânica principal utiliza tecnologia WebSocket para capturar os comandos digitados no chat em tempo real. No modo <em>BrainBom</em>, a comunidade precisa trabalhar em equipe (ou competir entre si) enviando respostas rápidas para cortar os fios corretos antes que o tempo acabe. Já no modo <em>Anagrama</em>, o sistema gera palavras embaralhadas dinamicamente, e o algoritmo premia automaticamente o primeiro espectador que enviar a resposta correta no chat, atualizando o ranking na tela sem intervenção do streamer.</p>
-
-            <h3 style="color: #fff; margin-top: 25px;">Monetização e Retenção</h3>
-            <p>Ferramentas interativas de perguntas e respostas são comprovadamente eficazes para impulsionar o algoritmo de recomendação (For You). Ao incentivar o envio de presentes virtuais (gifts) como dicas, pulos de fase ou tempo extra, o criador de conteúdo garante uma fonte de monetização orgânica enquanto fornece um ambiente educacional e altamente competitivo para sua comunidade.</p>
-        </section>
+        <section class="conteudo-jogo">
+<h2>O que é o BrainBom</h2>
+<p>O BrainBom é o desafio mental do catálogo: uma ameaça virtual com fios para cortar e enigmas para resolver contra o relógio. Em vez de reflexo, o que decide é raciocínio rápido e trabalho em equipe do chat, o que muda o clima da live e atrai um público que gosta de pensar junto, não só de torcer.</p>
+<h2>Como o chat joga</h2>
+<p>O chat envia as respostas pelos comentários: qual fio cortar, qual é a resposta do enigma, qual caminho seguir. O sistema lê os comandos em tempo real e aplica a decisão da comunidade, então o apresentador vira o mediador da discussão — ele lê as sugestões, cria suspense antes de confirmar e comemora ou lamenta o resultado com o público.</p>
+<h2>Comandos e presentes</h2>
+<p>Defina comandos curtos e sem ambiguidade, por exemplo o número ou a cor do fio, para a leitura automática não confundir respostas. Presentes podem virar dica, tempo extra ou pulo de fase, sempre configurados por você no TikFinity; avise na tela o que cada presente faz antes da rodada começar.</p>
+<h2>Como colocar na sua live</h2>
+<ol>
+<li>Abra o jogo na sua conta da RDM Studio e deixe a janela dele pronta no computador.</li>
+<li>No TikTok Live Studio, adicione a origem de captura de janela e selecione a janela do jogo; no OBS Studio, use captura de janela do mesmo jeito. Nunca capture a tela inteira, para não vazar informação pessoal na live.</li>
+<li>Enquadre no formato vertical do celular (9:16), com o jogo ocupando a tela e sem bordas pretas gigantes.</li>
+<li>Conecte o TikFinity à sua conta do TikTok e ligue os eventos do chat (comentários, curtidas e presentes) às ações do jogo, seguindo o <a href="guia-tikfinity.html">guia de configuração do TikFinity</a> e o <a href="dicas-obs.html">guia de OBS e TikTok Live Studio</a>.</li>
+<li>Faça um teste antes de abrir a live: comente com outra conta ou peça para alguém comentar e confira se a ação acontece no jogo.</li>
+<li>Abra a live, faça a chamada da primeira rodada explicando os comandos e repita a explicação a cada rodada nova.</li>
+</ol>
+<h2>Dicas para o apresentador</h2>
+<ul>
+<li>Dê alguns segundos de discussão antes de aceitar a resposta final; a graça está no debate do chat.</li>
+<li>Alterne rodadas fáceis e difíceis para não espantar quem acabou de chegar.</li>
+<li>Quando o chat errar, mostre a resposta certa e explique rápido: isso gera comentário de quem sabia.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>BrainBom é o mesmo que Anagrama?</h3>
+<p>São modos irmãos: o BrainBom foca em fios e enigmas, o Anagrama em palavras embaralhadas. Dá para alternar os dois na mesma live.</p>
+<h3>Precisa de presente para jogar?</h3>
+<p>Não, as respostas vão pelo chat. Presente é opcional, como dica ou tempo extra.</p>
+<h3>Funciona com pouca gente na live?</h3>
+<p>Funciona bem até melhor: com chat pequeno, cada resposta aparece e a pessoa se sente parte da decisão.</p>
+<p>Quer ver os outros formatos? Volte ao <a href="index.html#jogos">catálogo de jogos da RDM Studio</a> ou leia a <a href="dicas.html">central de dicas e tutoriais</a>.</p>
+</section>
 
         <section style="text-align: left;">
             <h2>📺 SHORTS GAMEPLAY</h2>
@@ -40,7 +69,7 @@
             <button class="btn-download" style="background: #64748b; cursor: not-allowed;">Verificando Licença...</button>
         </div>
     </main>
-    <footer>&copy; 2026 RDM Studio.</footer>
+    <footer>&copy; 2026 RDM Studio. <nav aria-label="Links institucionais"><a href="sobre.html">Sobre</a> · <a href="demo.html">Demonstração</a> · <a href="contato.html">Contato</a> · <a href="politica-de-privacidade.html">Privacidade</a> · <a href="termos-de-uso.html">Termos</a></nav></footer>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";

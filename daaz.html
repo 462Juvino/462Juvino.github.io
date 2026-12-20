@@ -3,9 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>daaz - RDM Studio</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="rdm-pages.css">
+<title>daaz para live no TikTok | RDM Studio</title>
+<meta name="description" content="Como funciona o daaz da RDM Studio: o chat joga comentando e mandando presentes. Comandos, passo a passo de configuração, dicas para o apresentador e perguntas frequentes.">
+<link rel="canonical" href="https://462juvino.github.io/daaz.html">
+<meta property="og:title" content="daaz para live no TikTok | RDM Studio">
+<meta property="og:description" content="Como funciona o daaz da RDM Studio: o chat joga comentando e mandando presentes. Comandos, passo a passo de configuração, dicas para o apresentador e perguntas frequentes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://462juvino.github.io/daaz.html">
+<meta property="og:image" content="https://462juvino.github.io/imagens/logo.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body class="theme-bomba">
     <header style="padding: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--destaque);">
@@ -17,10 +25,37 @@
         <img src="imagens/daaz.png" alt="Logo daaz" style="max-width: 250px; border-radius: 25px; margin: 20px auto; display: block; box-shadow: 0 10px 30px rgba(0,0,0,0.6);">
         <h1 style="margin-bottom: 40px;">daaz</h1>
 
-        <section style="background: var(--card-bg); padding: 30px; border-radius: 15px; text-align: left; margin-bottom: 40px;">
-            <h2 style="margin-top: 0;">SOBRE O JOGO</h2>
-            <p>O clássico jogo de Stop / Adedonha totalmente reimaginado pela RDM Studio! Desafie seus amigos, digite rápido, use seu vocabulário e grite daaz antes de todo mundo para garantir a sua vitória.</p>
-        </section>
+        <section class="conteudo-jogo">
+<h2>O que é o daaz</h2>
+<p>O daaz é a versão de live do clássico Stop, também chamado de Adedonha: sai uma letra, saem as categorias, e o chat corre para preencher as respostas antes de alguém gritar o nome do jogo e encerrar a rodada. É um formato que todo mundo já conhece da escola, então ninguém precisa de explicação longa para entrar.</p>
+<h2>Como o chat joga</h2>
+<p>Os espectadores participam comentando as respostas das categorias durante a rodada. O apresentador comanda o ritmo: anuncia a letra, lê as respostas que chegam, confere as mais criativas e declara o fim da rodada quando o tempo acaba ou alguém completa tudo. A graça está nas respostas absurdas que o chat inventa para categorias difíceis.</p>
+<h2>Comandos e presentes</h2>
+<p>Combine com o chat um formato simples de resposta, por exemplo uma palavra por comentário ou as respostas separadas por vírgula, e repita o formato no começo de cada rodada. Presentes podem valer como troca de letra ou tempo extra, se você configurar assim no TikFinity.</p>
+<h2>Como colocar na sua live</h2>
+<ol>
+<li>Abra o jogo na sua conta da RDM Studio e deixe a janela dele pronta no computador.</li>
+<li>No TikTok Live Studio, adicione a origem de captura de janela e selecione a janela do jogo; no OBS Studio, use captura de janela do mesmo jeito. Nunca capture a tela inteira, para não vazar informação pessoal na live.</li>
+<li>Enquadre no formato vertical do celular (9:16), com o jogo ocupando a tela e sem bordas pretas gigantes.</li>
+<li>Conecte o TikFinity à sua conta do TikTok e ligue os eventos do chat (comentários, curtidas e presentes) às ações do jogo, seguindo o <a href="guia-tikfinity.html">guia de configuração do TikFinity</a> e o <a href="dicas-obs.html">guia de OBS e TikTok Live Studio</a>.</li>
+<li>Faça um teste antes de abrir a live: comente com outra conta ou peça para alguém comentar e confira se a ação acontece no jogo.</li>
+<li>Abra a live, faça a chamada da primeira rodada explicando os comandos e repita a explicação a cada rodada nova.</li>
+</ol>
+<h2>Dicas para o apresentador</h2>
+<ul>
+<li>Escolha categorias engraçadas de vez em quando: “coisa que não se fala na frente da sogra” rende mais comentário que categoria séria.</li>
+<li>Letras difíceis como X e Z são boas para rodada relâmpago, mas não abuse.</li>
+<li>Leia as respostas mais criativas em voz alta e peça para o chat votar na melhor.</li>
+</ul>
+<h2>Perguntas frequentes</h2>
+<h3>daaz e ESTOPE são o mesmo jogo?</h3>
+<p>São duas versões do mesmo clássico Stop/Adedonha no catálogo; escolha a que combinar com o nome da sua live.</p>
+<h3>Precisa escrever todas as categorias?</h3>
+<p>Não necessariamente: quem completa mais categorias válidas sai na frente, e o apresentador pode premiar criatividade.</p>
+<h3>Funciona sem presente?</h3>
+<p>Funciona só com comentários; presente é enfeite opcional da rodada.</p>
+<p>Quer ver os outros formatos? Volte ao <a href="index.html#jogos">catálogo de jogos da RDM Studio</a> ou leia a <a href="dicas.html">central de dicas e tutoriais</a>.</p>
+</section>
 
         <section style="text-align: left;">
             <h2>📺 GAMEPLAY OFICIAL</h2>
@@ -34,7 +69,7 @@
         </div>
         <a href="" target="_blank" class="btn-download">⬇ SOMENTE ONLINE</a>
     </main>
-    <footer>&copy; 2026 RDM Studio.</footer>
+    <footer>&copy; 2026 RDM Studio. <nav aria-label="Links institucionais"><a href="sobre.html">Sobre</a> · <a href="demo.html">Demonstração</a> · <a href="contato.html">Contato</a> · <a href="politica-de-privacidade.html">Privacidade</a> · <a href="termos-de-uso.html">Termos</a></nav></footer>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
