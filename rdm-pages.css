@@ -439,3 +439,11 @@ body:not(.home-page) blockquote { max-width: 100%; overflow-x: auto; }
 .conteudo-jogo h2:first-child{margin-top:0}
 .conteudo-jogo p,.conteudo-jogo li{color:#cbd5e1}
 .conteudo-jogo ol,.conteudo-jogo ul{padding-left:22px}
+
+/* Abas visíveis + jogos normais (2026-12-20) */
+.abas-jogos{position:sticky;top:70px;z-index:40;display:flex;gap:10px;justify-content:center;padding:12px 16px;background:rgba(8,13,24,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line,#223)}
+.abas-jogos a{flex:1;max-width:340px;text-align:center;padding:13px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#e8eef6;text-decoration:none;font-weight:800;font-size:1rem;background:rgba(255,255,255,.05)}
+.abas-jogos a.aba-destaque{background:linear-gradient(135deg,#ffd23f,#ff9f1c);color:#14100a;border-color:transparent}
+.card-normal .card-chamada{color:#b8c3d2;font-size:.92rem;line-height:1.45;margin:2px 0 10px}
+.card-normal .img-capa{height:auto;aspect-ratio:16/9}
+.capa-jogo{width:100%;max-width:820px;border-radius:16px;display:block;margin:14px 0}
