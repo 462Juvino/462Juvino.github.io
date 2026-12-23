@@ -15,6 +15,10 @@ const database = getDatabase(initializeApp(firebaseConfig));
 const GAME_SESSION_MS = 2 * 60 * 60 * 1000;
 const DAILY_RESET_MS = 24 * 60 * 60 * 1000;
 const area = document.getElementById('game-access-area');
+// Semana gratuita RDM: 24/12/2026 00:00 ate 02/01/2027 00:00 (-03). Dormente fora da janela; nao mexe no perfil do Firebase.
+const SEMANA_GRATIS_INICIO = 1798081200000;
+const SEMANA_GRATIS_FIM = 1798858800000;
+const semanaGratisAtiva = () => { const n = Date.now(); return n >= SEMANA_GRATIS_INICIO && n < SEMANA_GRATIS_FIM; };
 
 function createMessage(text) {
     const message = document.createElement('p');
@@ -107,6 +111,11 @@ async function renderAccess() {
         }
         localStorage.setItem('rdm_perfil', profile);
 
+        if (semanaGratisAtiva() && profile === 'gratuito') {
+            createMessage('🎄 Semana gratuita até 01/01: acesso completo liberado pra você!');
+            showPlayableLinks();
+            return;
+        }
         if (profile === 'pro' || profile === 'adm') {
             createMessage('Acesso completo ativo. O acesso ao Painel Host acompanha a validade do seu plano.');
             showPlayableLinks();

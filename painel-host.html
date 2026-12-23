@@ -93,7 +93,8 @@
                     const perfilReal = snapshot.val().perfil;
                     localStorage.setItem("rdm_perfil", perfilReal); // Força atualização local
 
-                    if (perfilReal === "plus premium" || perfilReal === "pro" || perfilReal === "adm") {
+                    const semanaGratis = Date.now() >= 1798081200000 && Date.now() < 1798858800000;
+                    if (semanaGratis || perfilReal === "plus premium" || perfilReal === "pro" || perfilReal === "adm") {
                         accessArea.innerHTML = `<a href="${linkPainelWeb}" target="_blank" class="btn-download" style="background: #22c55e; color: black; font-weight: bold; width: 100%;">🌐 ACESSAR PAINEL WEB</a>`;
                     } else {
                         accessArea.innerHTML = `<a href="index.html#planos" class="btn-download" style="background: #64748b; color: white; font-size: 0.9rem; width: 100%;">Acesso completo necessário · ver planos</a>`;
