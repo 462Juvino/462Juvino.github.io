@@ -10,8 +10,9 @@
      novo demorava a preencher e ele clicava sem ver propaganda).
      Nunca pedir clique no anúncio. Sem trava entre saídas: a de
      30 min fazia o segundo jogo abrir sem propaganda.
-   - NatalZou! SEM pré-jogo (2026-12-28): lá só rodapé pequeno e
-     leve no hub de jogos, dentro dos jogos nada.
+   - NatalZou! igual a todos (Rafael, 2026-12-28): sair do RDM
+     pra ele também passa pelo pré-jogo; lá dentro, rodapé
+     pequeno e leve só no hub de jogos, dentro dos jogos nada.
    - ?rdm_ads_preview=1 mostra a prévia com caixa de mentira (sem
      impressão real), mesmo logado como ADM/Pro, pra testar.
 
@@ -235,6 +236,7 @@
   // Jogos normais em outro domínio: a propaganda é só na saída do
   // RDM, antes de abrir o link — dentro deles, nada daqui.
   var JOGOS_EXTERNOS = {
+    'natalzou.pages.dev': true,
     'canga-o-z.pages.dev': true,
     'eco-vinculo.pages.dev': true,
     'rdm-fc-pro.pages.dev': true,
@@ -249,8 +251,7 @@
     try { url = new URL(a.href, location.href); } catch (e) { return false; }
     if (!/\.pages\.dev$/.test(url.hostname)) return false;
     if (url.hostname === 'painel-do-host.pages.dev') return false; // host: só rodapé/canto
-    if (url.hostname === 'natalzou.pages.dev') return false; // NatalZou: sem pré-jogo, só rodapé no hub
-    if (JOGOS_EXTERNOS[url.hostname]) return true;
+    if (JOGOS_EXTERNOS[url.hostname]) return true; // inclui NatalZou: igual a todos
     if (a.dataset && a.dataset.rdmPrejogo === '1') return true;
     var texto = (a.textContent || '').toLowerCase();
     return a.classList.contains('card-normal') ||
