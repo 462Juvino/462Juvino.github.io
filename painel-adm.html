@@ -51,8 +51,8 @@
                 <select id="filter-plan" style="flex: 1; padding: 12px; border-radius: 8px; background: #0f172a; color: white; border: 1px solid #334155; font-size: 1rem; outline: none;" onchange="filtrarTabela()">
                     <option value="todos">Todos os Planos</option>
                     <option value="gratuito">Gratuito</option>
-                    <option value="acesso_15_dias">Todos os jogos · 15 dias</option>
-                    <option value="acesso_30_dias">Todos os jogos · 30 dias</option>
+                    <option value="acesso_15_dias">Light · todos os jogos · 15 dias (com propaganda)</option>
+                    <option value="acesso_30_dias">Pro · todos os jogos · 30 dias (sem propaganda)</option>
                     <option value="plus">Plus</option>
                     <option value="plus premium">Plus Premium</option>
                     <option value="pro">Pro (legado)</option>
@@ -214,12 +214,12 @@
 
                         const pacoteComercial = user.perfil === 'pro' ? user.pacote_comercial : null;
                         const planoAtual = pacoteComercial || user.perfil;
-                        const nomePlano = pacoteComercial === 'acesso_15_dias' ? 'Acesso total · 15 dias' : pacoteComercial === 'acesso_30_dias' ? 'Acesso total · 30 dias' : user.perfil === 'pro' ? 'Pro (legado)' : user.perfil;
+                        const nomePlano = pacoteComercial === 'acesso_15_dias' ? 'Light · 15 dias (com propaganda leve)' : pacoteComercial === 'acesso_30_dias' ? 'Pro · 30 dias (sem propaganda)' : user.perfil === 'pro' ? 'Pro (legado)' : user.perfil;
                         const selectPerfil = `
                             <select id="perfil-${key}" onchange="atualizarDuracao('${key}')" style="padding: 8px; border-radius: 5px; background: #0f172a; color: white; border: 1px solid #334155; font-weight: bold;">
                                 <option value="gratuito" ${planoAtual === 'gratuito' ? 'selected' : ''}>Gratuito</option>
-                                <option value="acesso_15_dias" ${planoAtual === 'acesso_15_dias' ? 'selected' : ''}>Todos os jogos · 15 dias</option>
-                                <option value="acesso_30_dias" ${planoAtual === 'acesso_30_dias' ? 'selected' : ''}>Todos os jogos · 30 dias</option>
+                                <option value="acesso_15_dias" ${planoAtual === 'acesso_15_dias' ? 'selected' : ''}>Light · todos os jogos · 15 dias (com propaganda)</option>
+                                <option value="acesso_30_dias" ${planoAtual === 'acesso_30_dias' ? 'selected' : ''}>Pro · todos os jogos · 30 dias (sem propaganda)</option>
                                 <option value="plus" ${user.perfil === 'plus' ? 'selected' : ''}>Plus (legado)</option>
                                 <option value="plus premium" ${user.perfil === 'plus premium' ? 'selected' : ''}>Plus Premium (legado)</option>
                                 <option value="pro" ${user.perfil === 'pro' && !pacoteComercial ? 'selected' : ''}>Pro (legado)</option>
@@ -423,7 +423,7 @@
             const badge = document.getElementById('rx-badge');
             const classPlano = data.perfil.replace(' ', '-');
             badge.className = `badge-plano badge-${classPlano}`;
-            const nomePlanoAtual = data.perfil === 'pro' && data.pacote_comercial === 'acesso_15_dias' ? 'Acesso total · 15 dias' : data.perfil === 'pro' && data.pacote_comercial === 'acesso_30_dias' ? 'Acesso total · 30 dias' : data.perfil;
+            const nomePlanoAtual = data.perfil === 'pro' && data.pacote_comercial === 'acesso_15_dias' ? 'Light · 15 dias (com propaganda leve)' : data.perfil === 'pro' && data.pacote_comercial === 'acesso_30_dias' ? 'Pro · 30 dias (sem propaganda)' : data.perfil;
             badge.innerText = `Plano ${nomePlanoAtual}`;
 
             const expText = document.getElementById('rx-expiracao');

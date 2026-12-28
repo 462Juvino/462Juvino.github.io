@@ -58,7 +58,7 @@
 
         <div id="upgrade-container" style="text-align: center; margin-top: 50px; display: none;">
             <h3 style="color: #f8fafc;">Quer acesso a todos os jogos sem limites?</h3>
-            <p style="color: #94a3b8;">Conheça os acessos completos de 15 e 30 dias.</p>
+            <p style="color: #94a3b8;">Conheça o Light (15 dias, com propaganda leve) e o Pro (30 dias, sem propaganda).</p>
             <a href="index.html#planos" class="btn-upgrade">Ver opções de acesso</a>
         </div>
 
@@ -138,7 +138,7 @@
             if (data.expiracao && Date.now() > data.expiracao && data.perfil !== 'gratuito' && data.perfil !== 'adm') {
                 data.perfil = 'gratuito';
                 data.expiracao = null;
-                localStorage.setItem("rdm_perfil", "gratuito");
+                localStorage.setItem("rdm_perfil", "gratuito"); localStorage.setItem("rdm_pacote",""); localStorage.setItem("rdm_expiracao","");
                 await update(userRef, { perfil: 'gratuito', expiracao: null, pacote_comercial: null });
             }
 
@@ -147,7 +147,7 @@
             // Renderiza Plano e Validade
             const badge = document.getElementById("user-plan-badge");
             badge.className = `badge-plano badge-${perfilClass}`;
-            const nomePlano = data.perfil === 'pro' && data.pacote_comercial === 'acesso_15_dias' ? 'Acesso total · 15 dias' : data.perfil === 'pro' && data.pacote_comercial === 'acesso_30_dias' ? 'Acesso total · 30 dias' : data.perfil;
+            const nomePlano = data.perfil === 'pro' && data.pacote_comercial === 'acesso_15_dias' ? 'Light · 15 dias (com propaganda leve)' : data.perfil === 'pro' && data.pacote_comercial === 'acesso_30_dias' ? 'Pro · 30 dias (sem propaganda)' : data.perfil;
             badge.innerText = `Plano ${nomePlano}`;
 
             const expText = document.getElementById("user-expiration");

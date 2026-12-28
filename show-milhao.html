@@ -135,11 +135,11 @@
                     let dbUser = snapUser.val();
                     if (dbUser.expiracao && Date.now() > dbUser.expiracao && dbUser.perfil !== 'gratuito' && dbUser.perfil !== 'adm') {
                         perfil = "gratuito";
-                        localStorage.setItem("rdm_perfil", "gratuito");
+                        localStorage.setItem("rdm_perfil", "gratuito"); localStorage.setItem("rdm_pacote",""); localStorage.setItem("rdm_expiracao","");
                         await update(ref(database, `usuarios/${logado}`), { perfil: "gratuito", expiracao: null });
                     } else {
                         perfil = dbUser.perfil;
-                        localStorage.setItem("rdm_perfil", perfil);
+                        localStorage.setItem("rdm_perfil", perfil); localStorage.setItem("rdm_pacote", dbUser.pacote_comercial || ""); localStorage.setItem("rdm_expiracao", dbUser.expiracao || "");
                     }
                 }
             }
@@ -208,5 +208,6 @@
 
         checarAcesso();
     </script>
+<script defer src="rdm-ads.js" data-rdm-ads="site"></script>
 </body>
 </html>

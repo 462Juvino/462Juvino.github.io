@@ -25,7 +25,8 @@ async function normalizarPlanoExpirado(userId, userData) {
     if (userData.expiracao && Date.now() > Number(userData.expiracao) && userData.perfil !== 'gratuito' && userData.perfil !== 'adm') {
         userData.perfil = 'gratuito';
         userData.expiracao = null;
-        await update(ref(database, `usuarios/${userId}`), { perfil: 'gratuito', expiracao: null });
+        userData.pacote_comercial = null;
+        await update(ref(database, `usuarios/${userId}`), { perfil: 'gratuito', expiracao: null, pacote_comercial: null });
     }
     return userData;
 }
@@ -63,6 +64,8 @@ async function handleLogin(event) {
         localStorage.setItem('rdm_user', userKey);
         localStorage.setItem('rdm_user_tiktok', originalUser);
         localStorage.setItem('rdm_perfil', userData.perfil || 'gratuito');
+        localStorage.setItem('rdm_pacote', userData.pacote_comercial || '');
+        localStorage.setItem('rdm_expiracao', userData.expiracao || '');
         errorMsg.style.color = '#51d6a4';
         errorMsg.textContent = 'Login realizado com sucesso.';
         window.setTimeout(() => window.location.reload(), 600);
@@ -105,7 +108,7 @@ async function handleCadastro() {
 }
 
 function handleLogout() {
-    ['rdm_user', 'rdm_user_tiktok', 'rdm_perfil'].forEach((key) => localStorage.removeItem(key));
+    ['rdm_user', 'rdm_user_tiktok', 'rdm_perfil', 'rdm_pacote', 'rdm_expiracao'].forEach((key) => localStorage.removeItem(key));
     window.location.reload();
 }
 
@@ -181,12 +184,14 @@ async function prepararSessao() {
     try {
         const snapshot = await get(ref(database, `usuarios/${userKey}`));
         if (!snapshot.exists()) {
-            ['rdm_user', 'rdm_user_tiktok', 'rdm_perfil'].forEach((key) => localStorage.removeItem(key));
+            ['rdm_user', 'rdm_user_tiktok', 'rdm_perfil', 'rdm_pacote', 'rdm_expiracao'].forEach((key) => localStorage.removeItem(key));
             return;
         }
         const userData = await normalizarPlanoExpirado(userKey, snapshot.val());
         const perfil = userData.perfil || 'gratuito';
         localStorage.setItem('rdm_perfil', perfil);
+        localStorage.setItem('rdm_pacote', userData.pacote_comercial || '');
+        localStorage.setItem('rdm_expiracao', userData.expiracao || '');
         montarMenuUsuario(usuarioVisivel, perfil);
         await atualizarCardsDoCatalogo(userData);
     } catch (error) {

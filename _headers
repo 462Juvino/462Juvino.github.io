@@ -1,0 +1,8 @@
+# Cloudflare Pages — cabeçalhos de segurança (ignorado pelo GitHub Pages)
+# Não impede cópia do HTML público (nada impede), mas protege o site
+# servido a partir do repositório privado.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: SAMEORIGIN

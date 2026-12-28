@@ -1,0 +1,216 @@
+/* RDM Studio — propaganda leve (cantos + rodapé + pré-jogo)
+   Regras do Rafael (2026-12-28):
+   - Gratuito e Light (15 dias): propaganda leve, sem atrapalhar.
+   - Pro (30 dias) e ADM: nenhuma propaganda (nem carrega o AdSense).
+   - Dentro do jogo de live: nada na tela principal; só no Painel Host.
+   - Ao clicar pra entrar num jogo: propaganda antes, com botão
+     "Continuar pro jogo" disponível na hora (sem espera forçada,
+     sem pedir clique no anúncio — regra do AdSense).
+
+   PARA ATIVAR DE VERDADE: criar os blocos de anúncio no AdSense
+   (Anúncios > Por unidade de anúncio > Display) e colar os IDs
+   numéricos em SLOTS abaixo. Enquanto estiverem vazios, em produção
+   nada é exibido (só o script do AdSense carrega p/ anúncios
+   automáticos, se estiverem ligados na conta). Localmente ou com
+   ?rdm_ads_preview=1 aparecem caixinhas de prévia pra aprovar o layout.
+*/
+(function () {
+  'use strict';
+
+  var CLIENT = 'ca-pub-7445704187291505';
+  var SLOTS = {
+    rodape: '',   // bloco display horizontal (rodapé)
+    canto: '',    // bloco display vertical (canto, só tela bem larga)
+    prejogo: ''   // bloco display (antes de entrar no jogo)
+  };
+
+  var scriptTag = document.currentScript;
+  var modo = (scriptTag && scriptTag.dataset.rdmAds) || 'site'; // site | host
+  var preview = /[?&]rdm_ads_preview=1\b/.test(location.search) ||
+    location.hostname === 'localhost' || location.hostname === '127.0.0.1' ||
+    location.protocol === 'file:';
+
+  function planoAtual() {
+    var perfil = '', pacote = '', expiracao = 0;
+    try {
+      perfil = localStorage.getItem('rdm_perfil') || '';
+      pacote = localStorage.getItem('rdm_pacote') || '';
+      expiracao = Number(localStorage.getItem('rdm_expiracao')) || 0;
+    } catch (e) { /* sem storage: trata como visitante */ }
+    var vigente = !expiracao || Date.now() <= expiracao;
+    if (perfil === 'adm') return 'adm';
+    if (vigente && pacote === 'acesso_30_dias') return 'pro';
+    if (vigente && pacote === 'acesso_15_dias') return 'light';
+    // Legado: 'pro' sem pacote era o acesso completo antigo — sem propaganda.
+    if (vigente && perfil === 'pro' && !pacote) return 'pro';
+    return 'gratuito'; // visitante, gratuito ou plano vencido
+  }
+
+  var plano = planoAtual();
+  window.RDM_PLANO = plano;
+
+  // Eco Vínculo/Cangaço Z/painel do host são outros domínios: o plano
+  // vai na URL (?rdm_plano=) pra lá dentro saber se mostra propaganda.
+  function comPlano(href) {
+    try {
+      var u = new URL(href, location.href);
+      if (/\.pages\.dev$/.test(u.hostname)) u.searchParams.set('rdm_plano', plano);
+      return u.href;
+    } catch (e) { return href; }
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (a && /\.pages\.dev\//.test(a.href) && a.href.indexOf('rdm_plano=') === -1) a.href = comPlano(a.href);
+  }, true);
+
+  if (plano === 'pro' || plano === 'adm') return; // Pro/ADM: zero propaganda
+
+  var style = document.createElement('style');
+  style.textContent =
+    '.rdm-ad{margin:28px auto 8px;max-width:760px;padding:0 16px;text-align:center}' +
+    '.rdm-ad-rotulo{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-bottom:4px}' +
+    '.rdm-ad-caixa{display:flex;align-items:center;justify-content:center;min-height:60px;border:1px dashed rgba(148,163,184,.35);border-radius:10px;color:#94a3b8;font-size:13px;padding:10px}' +
+    '.rdm-ad ins{display:block;margin:0 auto}' +
+    '.rdm-ad-canto{position:fixed;right:10px;bottom:10px;width:160px;z-index:40;margin:0;padding:0;display:none}' +
+    '.rdm-ad-canto .rdm-ad-caixa{min-height:300px;background:rgba(15,23,42,.92)}' +
+    '.rdm-ad-fechar{position:absolute;top:-10px;right:-6px;width:22px;height:22px;border-radius:50%;border:1px solid rgba(148,163,184,.5);background:#0f172a;color:#cbd5e1;cursor:pointer;line-height:1}' +
+    '@media(min-width:1500px){.rdm-ad-canto{display:block}}' +
+    '.rdm-prejogo{position:fixed;inset:0;z-index:999;background:rgba(2,6,23,.88);display:flex;align-items:center;justify-content:center;padding:18px}' +
+    '.rdm-prejogo-card{background:#0f172a;border:1px solid rgba(148,163,184,.35);border-radius:16px;max-width:520px;width:100%;padding:22px;text-align:center;color:#e2e8f0}' +
+    '.rdm-prejogo-card h2{margin:0 0 6px;font-size:20px}' +
+    '.rdm-prejogo-card p{margin:0 0 14px;color:#94a3b8;font-size:14px}' +
+    '.rdm-prejogo-continuar{display:inline-block;margin-top:16px;background:#22c55e;color:#052e16;font-weight:800;border:0;border-radius:10px;padding:13px 22px;font-size:16px;cursor:pointer;text-decoration:none}' +
+    '.rdm-prejogo-fechar{display:block;margin:12px auto 0;background:none;border:0;color:#94a3b8;cursor:pointer;font-size:13px;text-decoration:underline}';
+  document.head.appendChild(style);
+
+  function carregarAdSense() {
+    if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + CLIENT;
+    s.crossOrigin = 'anonymous';
+    document.head.appendChild(s);
+  }
+
+  function caixa(slot, textoPreview) {
+    var wrap = document.createElement('div');
+    var rotulo = document.createElement('span');
+    rotulo.className = 'rdm-ad-rotulo';
+    rotulo.textContent = 'Publicidade';
+    wrap.appendChild(rotulo);
+    if (slot) {
+      var ins = document.createElement('ins');
+      ins.className = 'adsbygoogle';
+      ins.style.display = 'block';
+      ins.setAttribute('data-ad-client', CLIENT);
+      ins.setAttribute('data-ad-slot', slot);
+      ins.setAttribute('data-ad-format', 'auto');
+      ins.setAttribute('data-full-width-responsive', 'true');
+      wrap.appendChild(ins);
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+    } else if (preview) {
+      var ph = document.createElement('div');
+      ph.className = 'rdm-ad-caixa';
+      ph.textContent = textoPreview;
+      wrap.appendChild(ph);
+    }
+    return wrap;
+  }
+
+  function montarRodapeECanto() {
+    // auth.js pode atualizar o plano logo apos o carregamento: reconfere.
+    plano = planoAtual(); window.RDM_PLANO = plano;
+    if (plano === 'pro' || plano === 'adm') return;
+    carregarAdSense();
+    // Rodapé: antes do <footer> da página (no fluxo, sem cobrir nada).
+    if (SLOTS.rodape || preview) {
+      var rodape = caixa(SLOTS.rodape, 'Propaganda leve no rodapé (prévia)');
+      rodape.className = 'rdm-ad rdm-ad-rodape';
+      var footer = document.querySelector('footer');
+      if (footer && footer.parentNode) footer.parentNode.insertBefore(rodape, footer);
+      else document.body.appendChild(rodape);
+    }
+    // Canto: só em tela bem larga (>=1500px), fechável, fora do conteúdo.
+    var cantoFechado = false;
+    try { cantoFechado = sessionStorage.getItem('rdm_ad_canto_fechado') === '1'; } catch (e) {}
+    if (!cantoFechado && (SLOTS.canto || preview)) {
+      var canto = caixa(SLOTS.canto, 'Propaganda leve no canto (prévia)');
+      canto.className = 'rdm-ad rdm-ad-canto';
+      var fechar = document.createElement('button');
+      fechar.className = 'rdm-ad-fechar';
+      fechar.type = 'button';
+      fechar.setAttribute('aria-label', 'Fechar propaganda');
+      fechar.textContent = '×';
+      fechar.addEventListener('click', function () {
+        canto.remove();
+        try { sessionStorage.setItem('rdm_ad_canto_fechado', '1'); } catch (e) {}
+      });
+      canto.appendChild(fechar);
+      document.body.appendChild(canto);
+    }
+  }
+
+  // Pré-jogo: só quando há bloco configurado (ou prévia local).
+  // Botão de continuar liberado na hora; no máx. 1x a cada 30 min.
+  function deveMostrarPrejogo() {
+    if (!SLOTS.prejogo && !preview) return false;
+    try {
+      var ultimo = Number(sessionStorage.getItem('rdm_ad_prejogo_em')) || 0;
+      return Date.now() - ultimo > 30 * 60 * 1000;
+    } catch (e) { return true; }
+  }
+
+  function mostrarPrejogo(destino, novaAba) {
+    carregarAdSense();
+    try { sessionStorage.setItem('rdm_ad_prejogo_em', String(Date.now())); } catch (e) {}
+    var overlay = document.createElement('div');
+    overlay.className = 'rdm-prejogo';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', 'Publicidade antes do jogo');
+    var card = document.createElement('div');
+    card.className = 'rdm-prejogo-card';
+    var h = document.createElement('h2');
+    h.textContent = '🎮 Seu jogo já vai abrir';
+    var p = document.createElement('p');
+    p.textContent = plano === 'light'
+      ? 'No plano Light aparece uma propaganda rapidinha antes de entrar. No Pro, nada disso.'
+      : 'Uma propaganda rapidinha ajuda a manter o plano gratuito. No Pro, nada disso.';
+    card.append(h, p, caixa(SLOTS.prejogo, 'Propaganda antes do jogo (prévia)'));
+    var continuar = document.createElement('a');
+    continuar.className = 'rdm-prejogo-continuar';
+    continuar.href = destino;
+    if (novaAba) { continuar.target = '_blank'; continuar.rel = 'noopener noreferrer'; }
+    continuar.textContent = '▶ Continuar pro jogo';
+    continuar.addEventListener('click', function () { overlay.remove(); });
+    var voltar = document.createElement('button');
+    voltar.className = 'rdm-prejogo-fechar';
+    voltar.type = 'button';
+    voltar.textContent = 'Voltar';
+    voltar.addEventListener('click', function () { overlay.remove(); });
+    card.append(continuar, voltar);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    continuar.focus();
+  }
+
+  function ehLinkDeJogo(a) {
+    if (!a || !a.href) return false;
+    var url;
+    try { url = new URL(a.href, location.href); } catch (e) { return false; }
+    if (!/\.pages\.dev$/.test(url.hostname)) return false;
+    if (url.hostname === 'painel-do-host.pages.dev') return false; // host: só rodapé/canto
+    var texto = (a.textContent || '').toLowerCase();
+    return a.classList.contains('card-normal') ||
+      /jogar|abrir jogo|continuar jogando|entrar/.test(texto);
+  }
+
+  document.addEventListener('click', function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var a = ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!ehLinkDeJogo(a) || !deveMostrarPrejogo()) return;
+    ev.preventDefault();
+    mostrarPrejogo(comPlano(a.href), a.target === '_blank');
+  }, true);
+
+  setTimeout(montarRodapeECanto, 1200);
+})();

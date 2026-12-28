@@ -110,6 +110,8 @@ async function renderAccess() {
             await update(userRef, { perfil: 'gratuito', expiracao: null, pacote_comercial: null });
         }
         localStorage.setItem('rdm_perfil', profile);
+        localStorage.setItem('rdm_pacote', user.pacote_comercial || '');
+        localStorage.setItem('rdm_expiracao', user.expiracao || '');
 
         if (semanaGratisAtiva() && profile === 'gratuito') {
             createMessage('🎄 Semana gratuita até 01/01: acesso completo liberado pra você!');
@@ -117,7 +119,7 @@ async function renderAccess() {
             return;
         }
         if (profile === 'pro' || profile === 'adm') {
-            createMessage('Acesso completo ativo. O acesso ao Painel Host acompanha a validade do seu plano.');
+            createMessage(user.pacote_comercial === 'acesso_15_dias' ? 'Plano Light ativo: todos os jogos, com propaganda leve fora da tela da live. O Painel Host acompanha a validade.' : 'Plano Pro ativo: todos os jogos, sem propaganda. O Painel Host acompanha a validade.');
             showPlayableLinks();
             return;
         }
