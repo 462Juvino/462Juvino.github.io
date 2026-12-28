@@ -99,7 +99,7 @@
         const idDesteJogo = "stickman_chaos";
 
         // Variáveis de Tempo
-        const duasHorasMs = 2 * 60 * 60 * 1000;
+        const quatroHorasMs = 4 * 60 * 60 * 1000;
         const vinteQuatroHorasMs = 24 * 60 * 60 * 1000;
         const dataHoje = new Date();
         const mesAtual = dataHoje.getMonth() + 1;
@@ -115,9 +115,9 @@
                 dadosAtualizar.jogo_escolhido = idDesteJogo;
                 dadosAtualizar.mes_escolha = mesAtual;
                 dadosAtualizar.ano_escolha = anoAtual;
-                alert("Jogo reivindicado! Suas 2 horas diárias começam agora.");
+                alert("Jogo reivindicado! Suas 4 horas diárias começam agora.");
             } else {
-                alert("Nova sessão de 2 horas iniciada!");
+                alert("Nova sessão de 4 horas iniciada!");
             }
 
             await update(controleRef, dadosAtualizar);
@@ -168,20 +168,20 @@
                     } else if (controle.jogo_escolhido === idDesteJogo) {
                         // É o jogo dele! Verifica o tempo...
                         if (!controle.inicio_sessao) {
-                            accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold;">▶ INICIAR SESSÃO DE 2 HORAS</button>`;
+                            accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold;">▶ INICIAR SESSÃO DE 4 HORAS</button>`;
                         } else {
                             const tempoDecorrido = timestampAgora - controle.inicio_sessao;
 
-                            if (tempoDecorrido < duasHorasMs) {
-                                // Ainda dentro das 2 horas
-                                const minutosRestantes = Math.floor((duasHorasMs - tempoDecorrido) / 60000);
+                            if (tempoDecorrido < quatroHorasMs) {
+                                // Ainda dentro das 4 horas
+                                const minutosRestantes = Math.floor((quatroHorasMs - tempoDecorrido) / 60000);
                                 accessArea.innerHTML = `<a href="${linkDoJogo}" target="_blank" class="btn-download" style="background: #22c55e; color: black; font-weight: bold;">▶ CONTINUAR JOGANDO (${minutosRestantes} min restantes)</a>`;
                             } else if (tempoDecorrido < vinteQuatroHorasMs) {
-                                // Passou de 2h, mas não deu 24h
+                                // Passou de 4h, mas não deu 24h
                                 accessArea.innerHTML = `<button onclick="alert('Conheça nossos planos para jogar sem limites!')" class="btn-download" style="background: #ef4444; color: white; cursor: not-allowed; font-size: 0.9rem;">🔒 TEMPO DIÁRIO ESGOTADO. Assine um plano e tenha o jogo integral!</button>`;
                             } else {
                                 // Já passou 24h, pode jogar de novo
-                                accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold;">▶ INICIAR NOVA SESSÃO DE 2H HOJE</button>`;
+                                accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold;">▶ INICIAR NOVA SESSÃO DE 4H HOJE</button>`;
                             }
                         }
                     } else {

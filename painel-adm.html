@@ -438,7 +438,7 @@
             if (data.controle_gratis && data.controle_gratis.mes_escolha === (dataHoje.getMonth()+1) && data.controle_gratis.ano_escolha === dataHoje.getFullYear()) {
                 const jogoGratisId = data.controle_gratis.jogo_escolhido;
                 const jg = catalogoDeJogos.find(j => j.id === jogoGratisId);
-                divGratis.innerHTML = jg ? `<strong>${jg.nome}</strong> (Em uso nas 2h diárias)` : "Jogo não identificado";
+                divGratis.innerHTML = jg ? `<strong>${jg.nome}</strong> (Em uso nas 4h diárias)` : "Jogo não identificado";
             } else {
                 divGratis.innerHTML = "Nenhum jogo resgatado neste mês.";
             }

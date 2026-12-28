@@ -98,7 +98,7 @@
         const idDesteJogo = "bomba_bomba";
 
         // Variáveis de Tempo
-        const duasHorasMs = 2 * 60 * 60 * 1000;
+        const quatroHorasMs = 4 * 60 * 60 * 1000;
         const vinteQuatroHorasMs = 24 * 60 * 60 * 1000;
         const dataHoje = new Date();
         const mesAtual = dataHoje.getMonth() + 1;
@@ -114,9 +114,9 @@
                 dadosAtualizar.jogo_escolhido = idDesteJogo;
                 dadosAtualizar.mes_escolha = mesAtual;
                 dadosAtualizar.ano_escolha = anoAtual;
-                alert("Jogo reivindicado! Suas 2 horas diárias começam agora.");
+                alert("Jogo reivindicado! Suas 4 horas diárias começam agora.");
             } else {
-                alert("Nova sessão de 2 horas iniciada!");
+                alert("Nova sessão de 4 horas iniciada!");
             }
 
             await update(controleRef, dadosAtualizar);
@@ -167,17 +167,17 @@
                         accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(true)" class="btn-download" style="background: #eab308; color: black; font-weight: bold; width: 100%;">🎁 RESGATAR COMO JOGO GRÁTIS DO MÊS</button>`;
                     } else if (controle.jogo_escolhido === idDesteJogo) {
                         if (!controle.inicio_sessao) {
-                            accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold; width: 100%;">▶ INICIAR SESSÃO DE 2 HORAS</button>`;
+                            accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold; width: 100%;">▶ INICIAR SESSÃO DE 4 HORAS</button>`;
                         } else {
                             const tempoDecorrido = timestampAgora - controle.inicio_sessao;
 
-                            if (tempoDecorrido < duasHorasMs) {
-                                const minutosRestantes = Math.floor((duasHorasMs - tempoDecorrido) / 60000);
+                            if (tempoDecorrido < quatroHorasMs) {
+                                const minutosRestantes = Math.floor((quatroHorasMs - tempoDecorrido) / 60000);
                                 accessArea.innerHTML = `<a href="${linkDoJogo}" target="_blank" class="btn-download" style="background: #22c55e; color: black; font-weight: bold; width: 100%;">▶ CONTINUAR JOGANDO (${minutosRestantes} min restantes)</a>` + btnBaixarPrivado;
                             } else if (tempoDecorrido < vinteQuatroHorasMs) {
                                 accessArea.innerHTML = `<button onclick="window.location.href='index.html'" class="btn-download" style="background: #ef4444; color: white; cursor: not-allowed; font-size: 0.9rem; width: 100%;">🔒 TEMPO DIÁRIO ESGOTADO. Assine um plano!</button>`;
                             } else {
-                                accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold; width: 100%;">▶ INICIAR NOVA SESSÃO DE 2H HOJE</button>`;
+                                accessArea.innerHTML = `<button onclick="iniciarSessaoGratuita(false)" class="btn-download" style="background: #22c55e; color: black; font-weight: bold; width: 100%;">▶ INICIAR NOVA SESSÃO DE 4H HOJE</button>`;
                             }
                         }
                     } else {

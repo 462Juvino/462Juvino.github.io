@@ -12,7 +12,7 @@ const firebaseConfig = {
 };
 
 const database = getDatabase(initializeApp(firebaseConfig));
-const GAME_SESSION_MS = 2 * 60 * 60 * 1000;
+const GAME_SESSION_MS = 4 * 60 * 60 * 1000;
 const DAILY_RESET_MS = 24 * 60 * 60 * 1000;
 const area = document.getElementById('game-access-area');
 // Semana gratuita RDM: 24/12/2026 00:00 ate 02/01/2027 00:00 (-03). Dormente fora da janela; nao mexe no perfil do Firebase.
@@ -133,7 +133,7 @@ async function renderAccess() {
             const selectedGame = selectionIsCurrent ? control.jogo_escolhido : null;
 
             if (!selectedGame) {
-                createMessage('Escolha este como seu único jogo gratuito do mês. A sessão inclui até 2 horas a cada período de 24 horas.');
+                createMessage('Escolha este como seu único jogo gratuito do mês. A sessão inclui até 4 horas a cada período de 24 horas.');
                 createButton('Escolher e iniciar jogo gratuito', () => startFreeSession(userKey, true));
                 return;
             }
@@ -145,8 +145,8 @@ async function renderAccess() {
 
             const sessionStart = Number(control.inicio_sessao) || 0;
             if (!sessionStart) {
-                createMessage('Este é seu jogo gratuito do mês. Inicie a sessão de até 2 horas.');
-                createButton('Iniciar sessão gratuita de 2 horas', () => startFreeSession(userKey, false));
+                createMessage('Este é seu jogo gratuito do mês. Inicie a sessão de até 4 horas.');
+                createButton('Iniciar sessão gratuita de 4 horas', () => startFreeSession(userKey, false));
                 return;
             }
             const elapsed = Date.now() - sessionStart;
@@ -157,12 +157,12 @@ async function renderAccess() {
                 return;
             }
             if (elapsed < DAILY_RESET_MS) {
-                createMessage('O limite diário de 2 horas foi atingido. Você poderá jogar novamente quando completar 24 horas ou pode liberar todo o catálogo.');
+                createMessage('O limite diário de 4 horas foi atingido. Você poderá jogar novamente quando completar 24 horas ou pode liberar todo o catálogo.');
                 createPlanLink();
                 return;
             }
             createMessage('Seu limite gratuito diário foi renovado.');
-            createButton('Iniciar nova sessão de 2 horas', () => startFreeSession(userKey, false));
+            createButton('Iniciar nova sessão de 4 horas', () => startFreeSession(userKey, false));
             return;
         }
 
