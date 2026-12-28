@@ -4,11 +4,14 @@
    - Pro (30 dias) e ADM: nenhuma propaganda (nem carrega o AdSense).
    - Dentro do jogo de live: nada na tela principal; só no Painel Host.
    - Ao sair do RDM pra um jogo em outro domínio (Cangaço Z,
-     Eco Vínculo e os demais *.pages.dev): propaganda antes de abrir,
-     em toda saída, com botão "Continuar pro jogo" disponível na
-     hora (sem espera forçada, sem pedir clique no anúncio — regra
-     do AdSense). Sem trava de tempo: a de 30 min fazia o segundo
-     jogo abrir sem propaganda (reclamação do Rafael em 2026-12-28).
+     Eco Vínculo e os demais *.pages.dev): propaganda NESTA tela,
+     em toda saída, com contagem de 5s liberando o botão
+     "Continuar pro jogo" (pedido do Rafael em 2026-12-28: o bloco
+     novo demorava a preencher e ele clicava sem ver propaganda).
+     Nunca pedir clique no anúncio. Sem trava entre saídas: a de
+     30 min fazia o segundo jogo abrir sem propaganda.
+   - NatalZou! SEM pré-jogo (2026-12-28): lá só rodapé pequeno e
+     leve no hub de jogos, dentro dos jogos nada.
    - ?rdm_ads_preview=1 mostra a prévia com caixa de mentira (sem
      impressão real), mesmo logado como ADM/Pro, pra testar.
 
@@ -83,7 +86,10 @@
     '.rdm-prejogo-card{background:#0f172a;border:1px solid rgba(148,163,184,.35);border-radius:16px;max-width:520px;width:100%;padding:22px;text-align:center;color:#e2e8f0}' +
     '.rdm-prejogo-card h2{margin:0 0 6px;font-size:20px}' +
     '.rdm-prejogo-card p{margin:0 0 14px;color:#94a3b8;font-size:14px}' +
+    '.rdm-prejogo-ad .rdm-ad-caixa{min-height:250px}' +
+    '.rdm-prejogo-ad ins{min-height:250px}' +
     '.rdm-prejogo-continuar{display:inline-block;margin-top:16px;background:#22c55e;color:#052e16;font-weight:800;border:0;border-radius:10px;padding:13px 22px;font-size:16px;cursor:pointer;text-decoration:none}' +
+    '.rdm-prejogo-continuar:disabled{background:#334155;color:#94a3b8;cursor:wait}' +
     '.rdm-prejogo-fechar{display:block;margin:12px auto 0;background:none;border:0;color:#94a3b8;cursor:pointer;font-size:13px;text-decoration:underline}';
   document.head.appendChild(style);
 
@@ -156,7 +162,7 @@
   }
 
   // Pré-jogo: em toda saída pra jogo em outro domínio, sem trava de
-  // tempo. Botão de continuar liberado na hora. Plano conferido no
+  // tempo. Contagem de 5s libera o botão. Plano conferido no
   // clique (login pode ter mudado depois do carregamento).
   function deveMostrarPrejogo() {
     if (!SLOTS.prejogo && !preview) return false;
@@ -183,18 +189,43 @@
       : plano === 'light'
       ? 'No plano Light aparece uma propaganda rapidinha antes de entrar. No Pro, nada disso.'
       : 'Uma propaganda rapidinha ajuda a manter o plano gratuito. No Pro, nada disso.';
-    card.append(h, p, caixa(SLOTS.prejogo, 'Propaganda antes do jogo (prévia)'));
-    var continuar = document.createElement('a');
+    var adBox = caixa(SLOTS.prejogo, 'Propaganda antes do jogo (prévia)');
+    adBox.className = 'rdm-prejogo-ad';
+    card.append(h, p, adBox);
+    // Contagem de 5s (pedido do Rafael): a propaganda roda nesta
+    // tela e só então o botão libera pro jogo.
+    var ESPERA = 5, restante = ESPERA, timer = null;
+    var continuar = document.createElement('button');
     continuar.className = 'rdm-prejogo-continuar';
-    continuar.href = destino;
-    if (novaAba) { continuar.target = '_blank'; continuar.rel = 'noopener noreferrer'; }
-    continuar.textContent = '▶ Continuar pro jogo';
-    continuar.addEventListener('click', function () { overlay.remove(); });
+    continuar.type = 'button';
+    continuar.disabled = true;
+    continuar.textContent = '⏳ Aguarde ' + restante + 's…';
+    timer = setInterval(function () {
+      restante -= 1;
+      if (restante > 0) {
+        continuar.textContent = '⏳ Aguarde ' + restante + 's…';
+      } else {
+        clearInterval(timer); timer = null;
+        continuar.disabled = false;
+        continuar.textContent = '▶ Continuar pro jogo';
+        continuar.focus();
+      }
+    }, 1000);
+    continuar.addEventListener('click', function () {
+      if (continuar.disabled) return;
+      if (timer) clearInterval(timer);
+      overlay.remove();
+      if (novaAba) window.open(destino, '_blank', 'noopener,noreferrer');
+      else location.href = destino;
+    });
     var voltar = document.createElement('button');
     voltar.className = 'rdm-prejogo-fechar';
     voltar.type = 'button';
     voltar.textContent = 'Voltar';
-    voltar.addEventListener('click', function () { overlay.remove(); });
+    voltar.addEventListener('click', function () {
+      if (timer) clearInterval(timer);
+      overlay.remove();
+    });
     card.append(continuar, voltar);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
@@ -206,7 +237,6 @@
   var JOGOS_EXTERNOS = {
     'canga-o-z.pages.dev': true,
     'eco-vinculo.pages.dev': true,
-    'natalzou.pages.dev': true,
     'rdm-fc-pro.pages.dev': true,
     'bolao-copa-4tt.pages.dev': true
   };
@@ -219,6 +249,7 @@
     try { url = new URL(a.href, location.href); } catch (e) { return false; }
     if (!/\.pages\.dev$/.test(url.hostname)) return false;
     if (url.hostname === 'painel-do-host.pages.dev') return false; // host: só rodapé/canto
+    if (url.hostname === 'natalzou.pages.dev') return false; // NatalZou: sem pré-jogo, só rodapé no hub
     if (JOGOS_EXTERNOS[url.hostname]) return true;
     if (a.dataset && a.dataset.rdmPrejogo === '1') return true;
     var texto = (a.textContent || '').toLowerCase();
