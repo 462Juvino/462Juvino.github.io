@@ -7,21 +7,17 @@
      "Continuar pro jogo" disponível na hora (sem espera forçada,
      sem pedir clique no anúncio — regra do AdSense).
 
-   PARA ATIVAR DE VERDADE: criar os blocos de anúncio no AdSense
-   (Anúncios > Por unidade de anúncio > Display) e colar os IDs
-   numéricos em SLOTS abaixo. Enquanto estiverem vazios, em produção
-   nada é exibido (só o script do AdSense carrega p/ anúncios
-   automáticos, se estiverem ligados na conta). Localmente ou com
-   ?rdm_ads_preview=1 aparecem caixinhas de prévia pra aprovar o layout.
+   Blocos Display criados no AdSense em 2026-12-28 e IDs inseridos
+   em SLOTS abaixo (rodapé, canto e pré-jogo).
 */
 (function () {
   'use strict';
 
   var CLIENT = 'ca-pub-7445704187291505';
   var SLOTS = {
-    rodape: '',   // bloco display horizontal (rodapé)
-    canto: '',    // bloco display vertical (canto, só tela bem larga)
-    prejogo: ''   // bloco display (antes de entrar no jogo)
+    rodape: '3908297596',   // bloco display horizontal (rodapé)
+    canto: '1209982061',    // bloco display vertical (canto, só tela bem larga)
+    prejogo: '1064164913'   // bloco display (antes de entrar no jogo)
   };
 
   var scriptTag = document.currentScript;
