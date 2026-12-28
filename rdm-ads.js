@@ -3,9 +3,14 @@
    - Gratuito e Light (15 dias): propaganda leve, sem atrapalhar.
    - Pro (30 dias) e ADM: nenhuma propaganda (nem carrega o AdSense).
    - Dentro do jogo de live: nada na tela principal; só no Painel Host.
-   - Ao clicar pra entrar num jogo: propaganda antes, com botão
-     "Continuar pro jogo" disponível na hora (sem espera forçada,
-     sem pedir clique no anúncio — regra do AdSense).
+   - Ao sair do RDM pra um jogo em outro domínio (Cangaço Z,
+     Eco Vínculo e os demais *.pages.dev): propaganda antes de abrir,
+     em toda saída, com botão "Continuar pro jogo" disponível na
+     hora (sem espera forçada, sem pedir clique no anúncio — regra
+     do AdSense). Sem trava de tempo: a de 30 min fazia o segundo
+     jogo abrir sem propaganda (reclamação do Rafael em 2026-12-28).
+   - ?rdm_ads_preview=1 mostra a prévia com caixa de mentira (sem
+     impressão real), mesmo logado como ADM/Pro, pra testar.
 
    Blocos Display criados no AdSense em 2026-12-28 e IDs inseridos
    em SLOTS abaixo (rodapé, canto e pré-jogo).
@@ -50,7 +55,7 @@
   function comPlano(href) {
     try {
       var u = new URL(href, location.href);
-      if (/\.pages\.dev$/.test(u.hostname)) u.searchParams.set('rdm_plano', plano);
+      if (/\.pages\.dev$/.test(u.hostname)) u.searchParams.set('rdm_plano', planoAtual());
       return u.href;
     } catch (e) { return href; }
   }
@@ -59,7 +64,10 @@
     if (a && /\.pages\.dev\//.test(a.href) && a.href.indexOf('rdm_plano=') === -1) a.href = comPlano(a.href);
   }, true);
 
-  if (plano === 'pro' || plano === 'adm') return; // Pro/ADM: zero propaganda
+  // Sem retorno antecipado pra Pro/ADM: o plano pode mudar depois do
+  // carregamento (auth.js grava no login), então cada exibição confere
+  // o plano na hora. Pro/ADM continuam sem ver propaganda nenhuma
+  // (só a prévia ?rdm_ads_preview=1, com caixa de mentira).
 
   var style = document.createElement('style');
   style.textContent =
@@ -80,6 +88,7 @@
   document.head.appendChild(style);
 
   function carregarAdSense() {
+    if (preview) return; // prévia não gera impressão real
     if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
     var s = document.createElement('script');
     s.async = true;
@@ -94,7 +103,12 @@
     rotulo.className = 'rdm-ad-rotulo';
     rotulo.textContent = 'Publicidade';
     wrap.appendChild(rotulo);
-    if (slot) {
+    if (preview) {
+      var ph = document.createElement('div');
+      ph.className = 'rdm-ad-caixa';
+      ph.textContent = textoPreview;
+      wrap.appendChild(ph);
+    } else if (slot) {
       var ins = document.createElement('ins');
       ins.className = 'adsbygoogle';
       ins.style.display = 'block';
@@ -104,11 +118,6 @@
       ins.setAttribute('data-full-width-responsive', 'true');
       wrap.appendChild(ins);
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
-    } else if (preview) {
-      var ph = document.createElement('div');
-      ph.className = 'rdm-ad-caixa';
-      ph.textContent = textoPreview;
-      wrap.appendChild(ph);
     }
     return wrap;
   }
@@ -116,7 +125,7 @@
   function montarRodapeECanto() {
     // auth.js pode atualizar o plano logo apos o carregamento: reconfere.
     plano = planoAtual(); window.RDM_PLANO = plano;
-    if (plano === 'pro' || plano === 'adm') return;
+    if (!preview && (plano === 'pro' || plano === 'adm')) return;
     carregarAdSense();
     // Rodapé: antes do <footer> da página (no fluxo, sem cobrir nada).
     if (SLOTS.rodape || preview) {
@@ -146,19 +155,20 @@
     }
   }
 
-  // Pré-jogo: só quando há bloco configurado (ou prévia local).
-  // Botão de continuar liberado na hora; no máx. 1x a cada 30 min.
+  // Pré-jogo: em toda saída pra jogo em outro domínio, sem trava de
+  // tempo. Botão de continuar liberado na hora. Plano conferido no
+  // clique (login pode ter mudado depois do carregamento).
   function deveMostrarPrejogo() {
     if (!SLOTS.prejogo && !preview) return false;
-    try {
-      var ultimo = Number(sessionStorage.getItem('rdm_ad_prejogo_em')) || 0;
-      return Date.now() - ultimo > 30 * 60 * 1000;
-    } catch (e) { return true; }
+    plano = planoAtual(); window.RDM_PLANO = plano;
+    if (!preview && (plano === 'pro' || plano === 'adm')) return false;
+    return true;
   }
 
   function mostrarPrejogo(destino, novaAba) {
     carregarAdSense();
-    try { sessionStorage.setItem('rdm_ad_prejogo_em', String(Date.now())); } catch (e) {}
+    var antigo = document.querySelector('.rdm-prejogo');
+    if (antigo) antigo.remove();
     var overlay = document.createElement('div');
     overlay.className = 'rdm-prejogo';
     overlay.setAttribute('role', 'dialog');
@@ -168,7 +178,9 @@
     var h = document.createElement('h2');
     h.textContent = '🎮 Seu jogo já vai abrir';
     var p = document.createElement('p');
-    p.textContent = plano === 'light'
+    p.textContent = preview
+      ? 'Prévia da propaganda que aparece antes de sair pro jogo.'
+      : plano === 'light'
       ? 'No plano Light aparece uma propaganda rapidinha antes de entrar. No Pro, nada disso.'
       : 'Uma propaganda rapidinha ajuda a manter o plano gratuito. No Pro, nada disso.';
     card.append(h, p, caixa(SLOTS.prejogo, 'Propaganda antes do jogo (prévia)'));
@@ -189,22 +201,38 @@
     continuar.focus();
   }
 
+  // Jogos normais em outro domínio: a propaganda é só na saída do
+  // RDM, antes de abrir o link — dentro deles, nada daqui.
+  var JOGOS_EXTERNOS = {
+    'canga-o-z.pages.dev': true,
+    'eco-vinculo.pages.dev': true,
+    'natalzou.pages.dev': true,
+    'rdm-fc-pro.pages.dev': true,
+    'bolao-copa-4tt.pages.dev': true
+  };
+
   function ehLinkDeJogo(a) {
     if (!a || !a.href) return false;
+    if (a.classList.contains('rdm-prejogo-continuar')) return false;
+    if (a.closest && a.closest('.rdm-prejogo')) return false;
     var url;
     try { url = new URL(a.href, location.href); } catch (e) { return false; }
     if (!/\.pages\.dev$/.test(url.hostname)) return false;
     if (url.hostname === 'painel-do-host.pages.dev') return false; // host: só rodapé/canto
+    if (JOGOS_EXTERNOS[url.hostname]) return true;
+    if (a.dataset && a.dataset.rdmPrejogo === '1') return true;
     var texto = (a.textContent || '').toLowerCase();
     return a.classList.contains('card-normal') ||
       /jogar|abrir jogo|continuar jogando|entrar/.test(texto);
   }
 
   document.addEventListener('click', function (ev) {
-    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    if (ev.defaultPrevented || (ev.button && ev.button !== 0) ||
+        ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     var a = ev.target.closest ? ev.target.closest('a[href]') : null;
     if (!ehLinkDeJogo(a) || !deveMostrarPrejogo()) return;
     ev.preventDefault();
+    ev.stopPropagation();
     mostrarPrejogo(comPlano(a.href), a.target === '_blank');
   }, true);
 
