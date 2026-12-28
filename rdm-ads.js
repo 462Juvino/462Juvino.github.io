@@ -67,6 +67,14 @@
     var a = ev.target.closest ? ev.target.closest('a[href]') : null;
     if (a && /\.pages\.dev\//.test(a.href) && a.href.indexOf('rdm_plano=') === -1) a.href = comPlano(a.href);
   }, true);
+  // Jogos de live abrem com window.open(linkDoJogo): plano vai junto
+  // pra propaganda do painel host sumir no Pro/ADM.
+  var abrirOriginal = window.open;
+  window.open = function (url) {
+    var args = Array.prototype.slice.call(arguments);
+    if (typeof url === 'string' && /\.pages\.dev/.test(url)) args[0] = comPlano(url);
+    return abrirOriginal.apply(window, args);
+  };
 
   // Sem retorno antecipado pra Pro/ADM: o plano pode mudar depois do
   // carregamento (auth.js grava no login), então cada exibição confere
