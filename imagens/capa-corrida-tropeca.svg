@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Corrida Tropeça — corrida de obstáculos com a câmera">
+<defs>
+<linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#bae6fd"/>
+</linearGradient>
+<linearGradient id="feijao" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0d9488"/>
+</linearGradient>
+</defs>
+<rect width="1200" height="675" fill="url(#ceu)"/>
+<circle cx="1058" cy="96" r="52" fill="#ffd93b" stroke="#0b1122" stroke-width="8"/>
+<g fill="#ffffff" opacity=".92">
+<ellipse cx="250" cy="92" rx="96" ry="34"/><ellipse cx="320" cy="76" rx="70" ry="30"/>
+<ellipse cx="830" cy="70" rx="84" ry="28"/><ellipse cx="892" cy="56" rx="58" ry="24"/>
+</g>
+<!-- bandeirinhas -->
+<path d="M0 150 Q300 215 600 160 T1200 150" fill="none" stroke="#0b1122" stroke-width="6"/>
+<g stroke="#0b1122" stroke-width="5" stroke-linejoin="round">
+<path d="M120 172 l44 8 -30 44z" fill="#ef4444"/><path d="M300 188 l44 2 -28 46z" fill="#ffd93b"/>
+<path d="M480 180 l44-4 -24 48z" fill="#22c55e"/><path d="M660 168 l44-6 -22 48z" fill="#f472b6"/>
+<path d="M840 166 l44-2 -26 46z" fill="#3b82f6"/><path d="M1010 162 l44 4 -30 44z" fill="#fb923c"/>
+</g>
+<!-- pista inflável em perspectiva -->
+<polygon points="430,300 770,300 1120,675 80,675" fill="#fda4af"/>
+<polygon points="430,300 770,300 1120,675 80,675" fill="none" stroke="#0b1122" stroke-width="10" stroke-linejoin="round"/>
+<g stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".85">
+<line x1="543" y1="306" x2="427" y2="675"/><line x1="657" y1="306" x2="773" y2="675"/>
+</g>
+<g stroke="#0b1122" stroke-width="8" stroke-linejoin="round">
+<polygon points="430,300 386,300 20,675 80,675" fill="#f472b6"/>
+<polygon points="770,300 814,300 1180,675 1120,675" fill="#f472b6"/>
+</g>
+<!-- barreira listrada ao fundo -->
+<g stroke="#0b1122" stroke-width="8" stroke-linejoin="round">
+<rect x="468" y="238" width="264" height="46" rx="20" fill="#ffffff"/>
+<path d="M492 238 l34 46 h-40 l-26-36z" fill="#ef4444"/><path d="M572 238 l34 46 h-40 l-26-36z" fill="#ef4444"/>
+<path d="M652 238 l34 46 h-40 l-26-36z" fill="#ef4444"/>
+<rect x="492" y="284" width="22" height="52" fill="#f8fafc"/><rect x="686" y="284" width="22" height="52" fill="#f8fafc"/>
+</g>
+<!-- feijãozinho correndo -->
+<g stroke="#0b1122" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<path d="M512 486 Q452 462 438 408" fill="none"/>
+<path d="M688 486 Q748 512 790 478" fill="none"/>
+<path d="M556 596 Q540 640 492 648" fill="none"/>
+<path d="M648 596 Q682 634 730 622" fill="none"/>
+<path d="M600 330 Q716 330 716 466 Q716 606 600 606 Q484 606 484 466 Q484 330 600 330Z" fill="url(#feijao)"/>
+<ellipse cx="600" cy="540" rx="66" ry="48" fill="#ccfbf1" stroke="none"/>
+</g>
+<g>
+<circle cx="560" cy="438" r="17" fill="#0b1122"/><circle cx="640" cy="438" r="17" fill="#0b1122"/>
+<circle cx="566" cy="431" r="6" fill="#ffffff"/><circle cx="646" cy="431" r="6" fill="#ffffff"/>
+<path d="M566 486 Q600 512 634 486" fill="none" stroke="#0b1122" stroke-width="9" stroke-linecap="round"/>
+<circle cx="520" cy="478" r="16" fill="#fda4af"/><circle cx="680" cy="478" r="16" fill="#fda4af"/>
+</g>
+<!-- coroa da chegada -->
+<g stroke="#0b1122" stroke-width="8" stroke-linejoin="round">
+<path d="M884 268 L910 196 L952 244 L992 182 L1032 244 L1074 196 L1100 268 Q992 292 884 268Z" fill="#ffd93b"/>
+<rect x="884" y="268" width="216" height="30" rx="12" fill="#f59e0b"/>
+<circle cx="910" cy="188" r="13" fill="#ffd93b"/><circle cx="992" cy="172" r="15" fill="#ffd93b"/><circle cx="1074" cy="188" r="13" fill="#ffd93b"/>
+<circle cx="992" cy="256" r="13" fill="#ef4444" stroke-width="6"/>
+</g>
+<!-- título -->
+<g>
+<rect x="250" y="606" width="700" height="58" rx="29" fill="#0b1122"/>
+<text x="600" y="647" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-size="38" font-weight="900" fill="#ffffff" letter-spacing="4">CORRIDA TROPEÇA</text>
+</g>
+<!-- selo câmera -->
+<g>
+<rect x="36" y="34" width="196" height="72" rx="36" fill="#ffffff"/>
+<rect x="58" y="56" width="52" height="34" rx="8" fill="#101a30"/>
+<path d="M74 56 l8-12 h14 l8 12z" fill="#101a30"/>
+<circle cx="84" cy="73" r="10" fill="#ffffff"/><circle cx="84" cy="73" r="5" fill="#e63b3b"/>
+<text x="122" y="83" font-family="Arial Black,Arial,sans-serif" font-size="27" font-weight="900" fill="#101a30">CÂMERA</text>
+</g>
+<text x="1164" y="92" text-anchor="end" font-family="Arial Black,Arial,sans-serif" font-size="34" font-weight="900" fill="#0b1122">1 OU 2 JOGADORES</text>
+</svg>
