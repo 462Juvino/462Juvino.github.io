@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Pato na Mira — tiro ao pato com a câmera">
+<defs>
+<linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#d9f99d"/>
+</linearGradient>
+<linearGradient id="lago" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#0369a1"/>
+</linearGradient>
+<linearGradient id="pato" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/>
+</linearGradient>
+</defs>
+<rect width="1200" height="675" fill="url(#ceu)"/>
+<circle cx="1086" cy="196" r="46" fill="#ffd93b" stroke="#0b1122" stroke-width="8"/>
+<g fill="#ffffff" opacity=".92">
+<ellipse cx="240" cy="150" rx="92" ry="32"/><ellipse cx="308" cy="134" rx="66" ry="28"/>
+<ellipse cx="880" cy="120" rx="80" ry="26"/><ellipse cx="940" cy="106" rx="54" ry="22"/>
+</g>
+<!-- patinhos ao fundo -->
+<g fill="none" stroke="#0b1122" stroke-width="7" stroke-linecap="round" opacity=".55">
+<path d="M150 300 q26-26 52 0 q26-26 52 0"/>
+<path d="M940 330 q22-22 44 0 q22-22 44 0"/>
+<path d="M300 230 q18-18 36 0 q18-18 36 0"/>
+</g>
+<!-- lago -->
+<path d="M0 500 Q300 462 600 500 T1200 500 L1200 675 L0 675Z" fill="url(#lago)" stroke="#0b1122" stroke-width="10" stroke-linejoin="round"/>
+<g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity=".8">
+<path d="M90 566 q40-18 80 0 q40 18 80 0"/>
+<path d="M880 560 q40-18 80 0 q40 18 80 0"/>
+<path d="M180 626 q34-15 68 0 q34 15 68 0"/>
+<path d="M820 630 q34-15 68 0 q34 15 68 0"/>
+</g>
+<!-- vitórias-régias -->
+<g stroke="#0b1122" stroke-width="7" stroke-linejoin="round">
+<path d="M120 612 a64 24 0 1 1 44-34 l-44 34z" fill="#22c55e"/>
+<circle cx="150" cy="592" r="14" fill="#f472b6"/>
+<path d="M1010 616 a58 22 0 1 1 40-30 l-40 30z" fill="#16a34a"/>
+<circle cx="1038" cy="598" r="12" fill="#fda4af"/>
+</g>
+<!-- juncos -->
+<g fill="none" stroke="#15803d" stroke-width="11" stroke-linecap="round">
+<path d="M56 540 Q44 448 66 386"/><path d="M96 544 Q104 452 84 398"/>
+<path d="M1146 540 Q1158 448 1136 386"/><path d="M1106 544 Q1098 452 1118 398"/>
+</g>
+<g fill="#92400e" stroke="#0b1122" stroke-width="6">
+<rect x="54" y="356" width="24" height="62" rx="12"/>
+<rect x="1124" y="356" width="24" height="62" rx="12"/>
+</g>
+<!-- patinho voando -->
+<g stroke="#0b1122" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<path d="M468 356 L372 300 L396 396 L356 428 L470 428Z" fill="#f59e0b"/>
+<ellipse cx="600" cy="392" rx="168" ry="104" fill="url(#pato)"/>
+<path d="M560 348 Q520 196 652 148 Q700 268 648 360 Q600 392 560 348Z" fill="#fbbf24"/>
+<path d="M584 330 Q566 238 634 196" fill="none" stroke-width="8"/>
+<circle cx="756" cy="316" r="78" fill="url(#pato)"/>
+<path d="M818 300 L922 330 L818 366 Q792 332 818 300Z" fill="#fb923c"/>
+<path d="M820 332 L906 332" fill="none" stroke-width="7"/>
+<path d="M580 492 q-8 34-40 44 M648 492 q4 34-22 52" fill="none"/>
+<path d="M540 536 l-44 6 l30 26 l34-12z" fill="#fb923c"/>
+<path d="M626 544 l-40 14 l36 20 l30-18z" fill="#fb923c"/>
+</g>
+<circle cx="772" cy="300" r="15" fill="#0b1122"/>
+<circle cx="778" cy="294" r="5" fill="#ffffff"/>
+<circle cx="724" cy="350" r="17" fill="#fda4af"/>
+<!-- mira -->
+<g fill="none" stroke="#e63b3b" stroke-width="13" stroke-linecap="round">
+<circle cx="620" cy="360" r="196"/>
+<path d="M620 118 v84 M620 518 v84 M378 360 h84 M778 360 h84"/>
+</g>
+<g fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".9">
+<circle cx="620" cy="360" r="196"/>
+</g>
+<circle cx="620" cy="360" r="14" fill="#e63b3b" stroke="#ffffff" stroke-width="5"/>
+<!-- título -->
+<g>
+<rect x="300" y="606" width="600" height="58" rx="29" fill="#0b1122"/>
+<text x="600" y="647" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-size="38" font-weight="900" fill="#ffffff" letter-spacing="4">PATO NA MIRA</text>
+</g>
+<!-- selo câmera -->
+<g>
+<rect x="36" y="34" width="196" height="72" rx="36" fill="#ffffff"/>
+<rect x="58" y="56" width="52" height="34" rx="8" fill="#101a30"/>
+<path d="M74 56 l8-12 h14 l8 12z" fill="#101a30"/>
+<circle cx="84" cy="73" r="10" fill="#ffffff"/><circle cx="84" cy="73" r="5" fill="#e63b3b"/>
+<text x="122" y="83" font-family="Arial Black,Arial,sans-serif" font-size="27" font-weight="900" fill="#101a30">CÂMERA</text>
+</g>
+<text x="1164" y="92" text-anchor="end" font-family="Arial Black,Arial,sans-serif" font-size="34" font-weight="900" fill="#0b1122">1 OU 2 JOGADORES</text>
+</svg>
