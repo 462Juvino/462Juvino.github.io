@@ -10,6 +10,14 @@
      novo demorava a preencher e ele clicava sem ver propaganda).
      Nunca pedir clique no anúncio. Sem trava entre saídas: a de
      30 min fazia o segundo jogo abrir sem propaganda.
+   - Equilíbrio (Rafael, 2026-12-31, print da caixa vazia): espera
+     de 5s só quando o anúncio PREENCHE. Se em ~2,5s o Google não
+     preencheu (unfilled/bloqueador), libera o botão na hora e a
+     caixa vazia vira aviso da casa (Pro/Semana Grátis), sem buraco
+     gigante. Rodapé/canto não preenchidos somem em vez de ficar
+     "Publicidade" sobre nada. Sites pages.dev recusados no AdSense
+     (painel-do-host, Pula) ficam sem caixa — propaganda só aqui no
+     RDM, que está aprovado.
    - NatalZou! igual a todos (Rafael, 2026-12-28): sair do RDM
      pra ele também passa pelo pré-jogo; lá dentro, rodapé
      pequeno e leve só no hub de jogos, dentro dos jogos nada.
@@ -99,6 +107,9 @@
     '.rdm-prejogo-ad ins{min-height:250px}' +
     '.rdm-prejogo-continuar{display:inline-block;margin-top:16px;background:#22c55e;color:#052e16;font-weight:800;border:0;border-radius:10px;padding:13px 22px;font-size:16px;cursor:pointer;text-decoration:none}' +
     '.rdm-prejogo-continuar:disabled{background:#334155;color:#94a3b8;cursor:wait}' +
+    '.rdm-prejogo-casa{border:1px dashed rgba(148,163,184,.4);border-radius:12px;padding:16px 14px;color:#cbd5e1;font-size:15px;line-height:1.45}' +
+    '.rdm-prejogo-casa b{color:#facc15}' +
+    '.rdm-ad-vazia{display:none!important}' +
     '.rdm-prejogo-fechar{display:block;margin:12px auto 0;background:none;border:0;color:#94a3b8;cursor:pointer;font-size:13px;text-decoration:underline}';
   document.head.appendChild(style);
 
@@ -132,9 +143,31 @@
       ins.setAttribute('data-ad-format', 'auto');
       ins.setAttribute('data-full-width-responsive', 'true');
       wrap.appendChild(ins);
+      wrap._ins = ins;
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
     }
     return wrap;
+  }
+
+  // Anúncio não preenchido: o Google marca data-ad-status=unfilled
+  // e colapsa o ins. Sem isso sobra o rótulo sobre um buraco.
+  function estadoAnuncio(wrap) {
+    var ins = wrap && wrap._ins;
+    if (!ins) return 'sem-caixa';
+    var st = ins.getAttribute('data-ad-status');
+    if (st === 'filled' || ins.querySelector('iframe')) return 'preencheu';
+    if (st === 'unfilled') return 'vazio';
+    return 'esperando';
+  }
+  function vigiarVazio(wrap, aoVazio) {
+    if (preview || !wrap._ins) return;
+    var tentativas = 0;
+    var vigia = setInterval(function () {
+      tentativas += 1;
+      var estado = estadoAnuncio(wrap);
+      if (estado === 'vazio') { clearInterval(vigia); aoVazio(); }
+      else if (estado === 'preencheu' || tentativas >= 16) clearInterval(vigia);
+    }, 500);
   }
 
   function montarRodapeECanto() {
@@ -149,6 +182,7 @@
       var footer = document.querySelector('footer');
       if (footer && footer.parentNode) footer.parentNode.insertBefore(rodape, footer);
       else document.body.appendChild(rodape);
+      vigiarVazio(rodape, function () { rodape.classList.add('rdm-ad-vazia'); });
     }
     // Canto: só em tela bem larga (>=1500px), fechável, fora do conteúdo.
     var cantoFechado = false;
@@ -167,6 +201,7 @@
       });
       canto.appendChild(fechar);
       document.body.appendChild(canto);
+      vigiarVazio(canto, function () { canto.classList.add('rdm-ad-vazia'); });
     }
   }
 
@@ -201,22 +236,50 @@
     var adBox = caixa(SLOTS.prejogo, 'Propaganda antes do jogo (prévia)');
     adBox.className = 'rdm-prejogo-ad';
     card.append(h, p, adBox);
-    // Contagem de 5s (pedido do Rafael): a propaganda roda nesta
-    // tela e só então o botão libera pro jogo.
-    var ESPERA = 5, restante = ESPERA, timer = null;
+    // Contagem de 5s só com anúncio na tela. Não preencheu em
+    // ~2,5s: libera já e troca o buraco por aviso da casa — o
+    // jogador não paga espera por propaganda que não veio.
+    var ESPERA = 5, restante = ESPERA, timer = null, vigia = null;
     var continuar = document.createElement('button');
     continuar.className = 'rdm-prejogo-continuar';
     continuar.type = 'button';
     continuar.disabled = true;
     continuar.textContent = '⏳ Aguarde ' + restante + 's…';
+    function liberar() {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (vigia) { clearInterval(vigia); vigia = null; }
+      continuar.disabled = false;
+      continuar.textContent = '▶ Continuar pro jogo';
+    }
+    function trocarPorCasa() {
+      var casa = document.createElement('div');
+      casa.className = 'rdm-prejogo-casa';
+      casa.innerHTML = Date.now() < Date.UTC(2027, 0, 2, 3)
+        ? '🎁 <b>Semana Grátis até 01/01</b>: todos os jogos liberados pra todo mundo. Aproveita e chama a galera pra live!'
+        : '🎁 No plano <b>Pro</b> não tem espera nem propaganda: clica e já entra no jogo.';
+      adBox.replaceWith(casa);
+      p.textContent = 'Sem propaganda desta vez — bom jogo!';
+    }
+    if (!preview) {
+      var checagens = 0;
+      vigia = setInterval(function () {
+        checagens += 1;
+        var estado = estadoAnuncio(adBox);
+        if (estado === 'vazio') { trocarPorCasa(); liberar(); continuar.focus(); }
+        else if (estado === 'preencheu') { clearInterval(vigia); vigia = null; }
+        else if (checagens >= 5) {
+          // 2,5s sem sinal (bloqueador/rede lenta): não segura o
+          // jogador; a caixa fica, se preencher depois, preencheu.
+          liberar(); continuar.focus();
+        }
+      }, 500);
+    }
     timer = setInterval(function () {
       restante -= 1;
       if (restante > 0) {
-        continuar.textContent = '⏳ Aguarde ' + restante + 's…';
+        if (continuar.disabled) continuar.textContent = '⏳ Aguarde ' + restante + 's…';
       } else {
-        clearInterval(timer); timer = null;
-        continuar.disabled = false;
-        continuar.textContent = '▶ Continuar pro jogo';
+        liberar();
         continuar.focus();
       }
     }, 1000);
@@ -233,6 +296,7 @@
     voltar.textContent = 'Voltar';
     voltar.addEventListener('click', function () {
       if (timer) clearInterval(timer);
+      if (vigia) clearInterval(vigia);
       overlay.remove();
     });
     card.append(continuar, voltar);
