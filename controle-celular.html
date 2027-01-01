@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>Controle pelo celular — RDM Studio</title>
+<script src="camera-core.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0a1a2a; color: #f4f7fb;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 14px; padding: max(18px, env(safe-area-inset-top)) 18px
+      max(18px, env(safe-area-inset-bottom));
+    overscroll-behavior: none; touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+  h1 { font-size: 22px; margin: 4px 0 0; text-align: center; }
+  .sala { font-size: 15px; color: #ffe9b0; font-weight: 700; letter-spacing: .12em; }
+  .aviso {
+    max-width: 420px; text-align: center; font-size: 15.5px; line-height: 1.45;
+    background: rgba(255,210,62,.12); border: 2px solid rgba(255,210,62,.55);
+    border-radius: 14px; padding: 10px 14px;
+  }
+  #status { min-height: 44px; max-width: 420px; text-align: center;
+    font-size: 15px; line-height: 1.4; color: #bcd6ee; }
+  #status.erro { color: #ffb3ab; }
+  button {
+    font-family: inherit; font-weight: 900; border: 0; cursor: pointer;
+    border-radius: 18px; min-height: 56px; padding: 14px 26px; font-size: 18px;
+  }
+  #ativar { background: #ffd23e; color: #17324a; box-shadow: 0 5px 0 #b98f12; }
+  #ativar:active { transform: translateY(3px); box-shadow: 0 2px 0 #b98f12; }
+  #atirar {
+    flex: 1; width: min(92vw, 440px); min-height: 180px;
+    background: radial-gradient(circle at 50% 38%, #ff7a59, #e63b2e 70%);
+    color: #fff; font-size: 34px; letter-spacing: .06em;
+    border-radius: 28px; box-shadow: 0 8px 0 #8f1d14;
+    display: none;
+  }
+  #atirar:active { transform: translateY(5px); box-shadow: 0 3px 0 #8f1d14; }
+  #calibrar { background: #173a56; color: #dcecfb; display: none; }
+  #manual { display: none; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #manual input {
+    font: inherit; font-size: 20px; font-weight: 800; text-align: center;
+    text-transform: uppercase; letter-spacing: .2em; width: 190px;
+    padding: 12px; border-radius: 14px; border: 2px solid #2c587e;
+    background: #10283f; color: #fff;
+  }
+  #manual button { background: #ffd23e; color: #17324a; }
+  #leitura { font-size: 12.5px; color: #7fa3c4; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <h1>📱 Seu celular é o controle</h1>
+  <div class="sala" id="salaLabel"></div>
+  <div class="aviso">Segura o celular <b>firme com as duas mãos</b>, apontando pra TV
+    como uma mira. Aponta pro meio da tela e toca em <b>Calibrar centro</b> antes de jogar.</div>
+  <div id="status">Toca em ativar pra liberar o sensor de movimento.</div>
+
+  <form id="manual">
+    <input id="codigo" maxlength="8" autocomplete="off" placeholder="CÓDIGO" aria-label="Código da sala">
+    <button type="submit">Entrar</button>
+  </form>
+
+  <button id="ativar" type="button">Ativar sensor</button>
+  <button id="atirar" type="button">🎯 ATIRAR</button>
+  <button id="calibrar" type="button">◎ Calibrar centro</button>
+  <div id="leitura" aria-hidden="true"></div>
+
+<script>
+"use strict";
+/* Celular como controle: giroscópio (alpha/beta/gamma) + toque
+   = atirar, via camera-core.js (PhoneSender). Transporte padrão:
+   Firebase RTDB existente (authrdm-a82a6) no caminho novo
+   controleCelular/<sala>. Se as regras bloquearem, a tela diz
+   o bloqueio — nada finge que conectou. */
+var DATABASE_URL = "https://authrdm-a82a6-default-rtdb.firebaseio.com";
+var params = new URLSearchParams(location.search);
+var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+var $ = function (id) { return document.getElementById(id); };
+var sender = null, sensorOn = false, gotEvent = false, erroMostrado = false;
+
+function status(msg, erro) {
+  $("status").textContent = msg;
+  $("status").classList.toggle("erro", !!erro);
+}
+function mostrarErro(e) {
+  if (erroMostrado) return;
+  erroMostrado = true;
+  if (e && e.code === "PERMISSION_DENIED")
+    status("O Firebase bloqueou a escrita na sala (regras do banco). " +
+      "Precisa liberar leitura/escrita em controleCelular/<sala> no RTDB " +
+      "authrdm-a82a6 — até lá o controle não conecta.", true);
+  else
+    status("Não consegui falar com o servidor (" +
+      (e && e.message || e) + "). Confere a internet e recarrega.", true);
+}
+function enviar(p) { if (p && p.catch) p.catch(mostrarErro); }
+
+if (!sala) {
+  $("salaLabel").textContent = "SEM CÓDIGO NA URL";
+  status("Escaneia o QR da tela do jogo ou digita o código da sala:");
+  $("manual").style.display = "flex";
+  $("ativar").style.display = "none";
+  $("manual").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = $("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code) location.search = "?sala=" + encodeURIComponent(code);
+  });
+} else {
+  $("salaLabel").textContent = "SALA " + sala;
+  sender = new CameraCore.PhoneSender({
+    sala: sala,
+    throttleMs: 50,
+    transport: CameraCore.createFirebaseTransport({ databaseURL: DATABASE_URL })
+  });
+}
+
+function ligarSensor() {
+  if (sensorOn || !sender) return;
+  sensorOn = true;
+  window.addEventListener("deviceorientation", function (ev) {
+    if (ev.alpha === null && ev.beta === null) return;
+    if (!gotEvent) {
+      gotEvent = true;
+      status("Sensor ligado! Aponta pro meio da TV, calibra o centro " +
+        "e joga: mexe o celular pra mirar, toca no botão pra atirar.");
+      $("atirar").style.display = "block";
+      $("calibrar").style.display = "block";
+      $("ativar").style.display = "none";
+    }
+    $("leitura").textContent =
+      "α " + Math.round(ev.alpha || 0) + "°  β " + Math.round(ev.beta || 0) +
+      "°  γ " + Math.round(ev.gamma || 0) + "°";
+    enviar(sender.sendOrientation(
+      { alpha: ev.alpha, beta: ev.beta, gamma: ev.gamma }));
+  });
+  setTimeout(function () {
+    if (!gotEvent)
+      status("Nenhum dado do sensor chegou. Este aparelho/navegador pode " +
+        "não liberar o giroscópio pra página — tenta no Chrome/Safari " +
+        "atualizado, fora de navegador interno de aplicativo.", true);
+  }, 3500);
+  if (navigator.wakeLock && navigator.wakeLock.request)
+    navigator.wakeLock.request("screen").catch(function () {});
+}
+
+$("ativar").addEventListener("click", function () {
+  /* iOS: permissão do sensor só dentro do toque do usuário */
+  if (typeof DeviceOrientationEvent !== "undefined" &&
+      typeof DeviceOrientationEvent.requestPermission === "function") {
+    DeviceOrientationEvent.requestPermission().then(function (r) {
+      if (r === "granted") ligarSensor();
+      else status("Permissão do sensor negada. Libera em Ajustes → Safari → " +
+        "Movimento e orientação, depois recarrega a página.", true);
+    }).catch(function (e) { mostrarErro(e); });
+  } else {
+    ligarSensor();
+  }
+});
+
+$("atirar").addEventListener("pointerdown", function (ev) {
+  ev.preventDefault();
+  if (navigator.vibrate) navigator.vibrate(25);
+  enviar(sender.shoot());
+});
+$("calibrar").addEventListener("click", function () {
+  enviar(sender.calibrate());
+  status("Centro calibrado onde você está apontando. Segura firme!");
+});
+</script>
+</body>
+</html>
