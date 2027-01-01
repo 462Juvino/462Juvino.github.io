@@ -62,7 +62,10 @@
     background: #10283f; color: #fff;
   }
   #manual button { background: #ffd23e; color: #17324a; }
-  #leitura { font-size: 12.5px; color: #7fa3c4;
+  #pad{display:none;width:min(94vw,450px);height:220px;border:2px dashed #4ade80;border-radius:20px;background:rgba(74,222,128,.08);position:relative;touch-action:none}
+#pad span{position:absolute;inset:0;display:grid;place-items:center;color:#bcd6ee;font-weight:700;text-align:center;padding:12px}
+#padDot{position:absolute;width:34px;height:34px;border-radius:50%;background:#4ade80;left:50%;top:50%;transform:translate(-50%,-50%)}
+#leitura { font-size: 12.5px; color: #7fa3c4;
     font-variant-numeric: tabular-nums; }
 </style>
 </head>
@@ -81,6 +84,8 @@
   </form>
 
   <button id="ativar" type="button">Ativar sensor</button>
+  <button id="usarDedo" type="button" style="background:#173a56;color:#dcecfb">👆 Sensor não vai? Usar o dedo</button>
+  <div id="pad"><span>Arrasta o dedo aqui pra mover<br>raquete/mira</span><div id="padDot"></div></div>
   <button id="atirar" type="button">🎯 ATIRAR</button>
   <div class="linha" id="linhaAcoes">
     <button id="recarregar" type="button">🔄 Recarregar</button>
@@ -108,6 +113,7 @@ var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 var jogo = (params.get("jogo") || "").toLowerCase();
 var ehTenis = jogo === "tenis";
 var shootSeq = 0, calibSeq = 0;
+var $ = function (id) { return document.getElementById(id); };
 if (ehTenis) {
   document.title = "Celular raquete — Tênis de Mão";
   document.querySelector("h1").textContent = "📱 Celular raquete 🎾";
@@ -119,7 +125,6 @@ if (ehTenis) {
   $("recarregar").style.display = "none";
   $("linhaStartCoin").style.display = "none";
 }
-var $ = function (id) { return document.getElementById(id); };
 var peer = null, conn = null, conectado = false;
 var sensorOn = false, gotEvent = false, ultimaOrientacao = null;
 var ultimoEnvio = 0, retryTimer = null;
@@ -255,10 +260,10 @@ function ligarSensor() {
   });
   setTimeout(function () {
     if (!gotEvent)
-      status("Nenhum dado do sensor chegou. Este aparelho/navegador " +
-        "pode não liberar o giroscópio pra página — tenta no " +
-        "Chrome/Safari atualizado, fora de navegador interno de " +
-        "aplicativo.", "erro");
+      status("Sensor não respondeu neste celular/navegador. " +
+        "Toca em Usar o dedo pra jogar arrastando, ou tenta de " +
+        "novo no Chrome/Safari atualizado.", "erro");
+      sensorOn=false; mostrarControles("dedo");
   }, 3500);
   if (navigator.wakeLock && navigator.wakeLock.request)
     navigator.wakeLock.request("screen").catch(function () {});
@@ -270,9 +275,9 @@ $("ativar").addEventListener("click", function () {
       typeof DeviceOrientationEvent.requestPermission === "function") {
     DeviceOrientationEvent.requestPermission().then(function (r) {
       if (r === "granted") ligarSensor();
-      else status("Permissão do sensor negada. Libera em Ajustes → " +
+      else { mostrarControles("dedo"); status("Permissão do sensor negada — modo dedo ligado.  Libera em Ajustes → " +
         "Safari → Movimento e orientação, depois recarrega a " +
-        "página.", "erro");
+        "página.", "erro"); }
     }).catch(function (e) {
       status("Não consegui pedir permissão do sensor (" + e + ").",
              "erro");
@@ -282,6 +287,24 @@ $("ativar").addEventListener("click", function () {
   }
 });
 
+
+function mostrarControles(modo){
+  $("atirar").style.display="block";$("linhaAcoes").style.display="flex";
+  if(!ehTenis)$("linhaStartCoin").style.display="flex";
+  if(modo==="dedo"){$("pad").style.display="block";$("usarDedo").style.display="none";}
+}
+$("usarDedo").addEventListener("click",function(){
+  mostrarControles("dedo");
+  status(conectado?"Modo dedo ligado! Arrasta no quadro verde.":"Modo dedo ligado. Aguardando conectar no PC…",conectado?"ok":"");
+  ultimaOrientacao={alpha:0,beta:45,gamma:0};gotEvent=true;enviarOrientacao(true);
+});
+(function(){
+  var pad=$("pad"),dot=$("padDot"),drag=false;
+  function move(ev){var r=pad.getBoundingClientRect();var x=Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width));var y=Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height));dot.style.left=(x*100)+"%";dot.style.top=(y*100)+"%";ultimaOrientacao={alpha:(0.5-x)*70,beta:45+(0.5-y)*55,gamma:(x-0.5)*40};gotEvent=true;enviarOrientacao(false);}
+  pad.addEventListener("pointerdown",function(ev){drag=true;pad.setPointerCapture(ev.pointerId);move(ev);});
+  pad.addEventListener("pointermove",function(ev){if(drag)move(ev);});
+  pad.addEventListener("pointerup",function(){drag=false;});
+})();
 function botao(id, tipo, vibra) {
   $(id).addEventListener("pointerdown", function (ev) {
     ev.preventDefault();
