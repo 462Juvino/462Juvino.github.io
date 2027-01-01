@@ -94,13 +94,31 @@
 
 <script>
 "use strict";
-/* Celular pistola do Mão na Mira: giroscópio mira, toque atira,
-   botão recarrega. Conexão direta com a página host no PC via
-   PeerJS/WebRTC (sinalização gratuita na nuvem do PeerJS, dados
-   ponto a ponto — mesma rede ou internet). O transporte antigo
-   pelo banco de dados estava bloqueado por regra (401). */
+/* Celular como controle via PeerJS/WebRTC (sinalização gratuita
+   na nuvem do PeerJS, dados ponto a ponto — mesma rede ou
+   internet). O transporte antigo pelo banco de dados estava
+   bloqueado por regra (401).
+   Dois protocolos na mesma página:
+   - padrão: celular pistola do Mão na Mira (peer
+     "mao-na-mira-<sala>", mensagens {type:"aim"|"shoot"|...});
+   - ?jogo=tenis: raquete do Tênis de Mão (peer "rdm-ctrl-<sala>",
+     payload do camera-core {alpha,beta,gamma,shootSeq,calibSeq}). */
 var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+var jogo = (params.get("jogo") || "").toLowerCase();
+var ehTenis = jogo === "tenis";
+var shootSeq = 0, calibSeq = 0;
+if (ehTenis) {
+  document.title = "Celular raquete — Tênis de Mão";
+  document.querySelector("h1").textContent = "📱 Celular raquete 🎾";
+  document.querySelector(".aviso").innerHTML =
+    "Segura o celular <b>firme com as duas mãos</b>, apontando pra tela. " +
+    "Aponta pro <b>meio da tela</b> e toca em <b>Calibrar centro</b> antes de jogar. " +
+    "Mexer o celular move a raquete; o botão grande <b>saca e bate</b>.";
+  $("atirar").textContent = "🎾 BATER / SACAR";
+  $("recarregar").style.display = "none";
+  $("linhaStartCoin").style.display = "none";
+}
 var $ = function (id) { return document.getElementById(id); };
 var peer = null, conn = null, conectado = false;
 var sensorOn = false, gotEvent = false, ultimaOrientacao = null;
@@ -122,9 +140,14 @@ function enviarOrientacao(forcado) {
   var agora = Date.now();
   if (!forcado && agora - ultimoEnvio < 33) return;
   ultimoEnvio = agora;
-  enviar({ type: "aim", alpha: ultimaOrientacao.alpha,
-           beta: ultimaOrientacao.beta,
-           gamma: ultimaOrientacao.gamma });
+  if (ehTenis)
+    enviar({ alpha: ultimaOrientacao.alpha, beta: ultimaOrientacao.beta,
+             gamma: ultimaOrientacao.gamma,
+             shootSeq: shootSeq, calibSeq: calibSeq, ts: agora });
+  else
+    enviar({ type: "aim", alpha: ultimaOrientacao.alpha,
+             beta: ultimaOrientacao.beta,
+             gamma: ultimaOrientacao.gamma });
 }
 
 function agendarReconexao() {
@@ -145,8 +168,8 @@ function conectar() {
   conectado = false;
   peer = new Peer({ debug: 0 });
   peer.on("open", function () {
-    conn = peer.connect("mao-na-mira-" + sala.toLowerCase(),
-                        { reliable: true });
+    conn = peer.connect((ehTenis ? "rdm-ctrl-" : "mao-na-mira-") +
+                        sala.toLowerCase(), { reliable: true });
     conn.on("open", function () {
       conectado = true;
       status(gotEvent
@@ -194,7 +217,8 @@ if (!sala) {
   $("manual").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var code = $("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code) location.search = "?sala=" + encodeURIComponent(code);
+    if (code) location.search = "?sala=" + encodeURIComponent(code) +
+      (jogo ? "&jogo=" + encodeURIComponent(jogo) : "");
   });
 } else {
   $("salaLabel").textContent = "SALA " + sala;
@@ -212,14 +236,15 @@ function ligarSensor() {
       gotEvent = true;
       $("atirar").style.display = "block";
       $("linhaAcoes").style.display = "flex";
-      $("linhaStartCoin").style.display = "flex";
+      if (!ehTenis) $("linhaStartCoin").style.display = "flex";
       $("ativar").style.display = "none";
       status(conectado
         ? "Sensor ligado! Aponta pro meio da TV, calibra o centro " +
           "e joga: mexe o celular pra mirar, toca pra atirar."
         : "Sensor ligado. Aguardando conectar no PC…",
         conectado ? "ok" : "");
-      enviar({ type: "calibrate" });
+      if (ehTenis) { calibSeq++; enviar({ calibSeq: calibSeq, ts: Date.now() }); }
+      else enviar({ type: "calibrate" });
       setTimeout(function () { enviarOrientacao(true); }, 150);
     }
     $("leitura").textContent =
@@ -261,7 +286,12 @@ function botao(id, tipo, vibra) {
   $(id).addEventListener("pointerdown", function (ev) {
     ev.preventDefault();
     if (navigator.vibrate) navigator.vibrate(vibra);
-    if (!enviar({ type: tipo }))
+    var ok;
+    if (ehTenis && tipo === "shoot") {
+      shootSeq++;
+      ok = enviar({ shootSeq: shootSeq, ts: Date.now() });
+    } else ok = enviar({ type: tipo });
+    if (!ok)
       status("Ainda não conectou no PC — o toque não foi. " +
         "Confira a página do QR aberta no PC.");
   });
@@ -273,7 +303,10 @@ botao("coin", "coin", 15);
 $("calibrar").addEventListener("pointerdown", function (ev) {
   ev.preventDefault();
   if (navigator.vibrate) navigator.vibrate(15);
-  if (enviar({ type: "calibrate" })) {
+  var okCalib;
+  if (ehTenis) { calibSeq++; okCalib = enviar({ calibSeq: calibSeq, ts: Date.now() }); }
+  else okCalib = enviar({ type: "calibrate" });
+  if (okCalib) {
     /* Reenvia a pose atual: ela vira o centro mesmo parado. */
     setTimeout(function () { enviarOrientacao(true); }, 150);
     status("Centro calibrado onde você está apontando. Segura firme!",
