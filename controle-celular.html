@@ -106,22 +106,35 @@
    Dois protocolos na mesma página:
    - padrão: celular pistola do Mão na Mira (peer
      "mao-na-mira-<sala>", mensagens {type:"aim"|"shoot"|...});
-   - ?jogo=tenis: raquete do Tênis de Mão (peer "rdm-ctrl-<sala>",
-     payload do camera-core {alpha,beta,gamma,shootSeq,calibSeq}). */
+   - ?jogo=tenis|golfe|sinuca: controle dos jogos de câmera
+     (peer "rdm-ctrl-<sala>", payload do camera-core
+     {alpha,beta,gamma,shootSeq,calibSeq}). */
 var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 var jogo = (params.get("jogo") || "").toLowerCase();
 var ehTenis = jogo === "tenis";
+var ehControle = ehTenis || jogo === "golfe" || jogo === "sinuca";
 var shootSeq = 0, calibSeq = 0;
 var $ = function (id) { return document.getElementById(id); };
-if (ehTenis) {
-  document.title = "Celular raquete — Tênis de Mão";
-  document.querySelector("h1").textContent = "📱 Celular raquete 🎾";
+if (ehControle) {
+  var rotulos = {
+    tenis: ["Celular raquete — Tênis de Mão", "📱 Celular raquete 🎾",
+      "Mexer o celular move a raquete; o botão grande <b>saca e bate</b>.",
+      "🎾 BATER / SACAR"],
+    golfe: ["Celular taco — Golfe", "📱 Celular taco ⛳",
+      "Girar o celular <b>mira</b>; o botão grande <b>carrega a força</b> e, tocando de novo, <b>taca</b>.",
+      "⛳ CARREGAR / TACAR"],
+    sinuca: ["Celular taco — Sinuca", "📱 Celular taco 🎱",
+      "Girar o celular <b>mira</b>; o botão grande <b>carrega a força</b> e, tocando de novo, <b>taca</b>.",
+      "🎱 CARREGAR / TACAR"]
+  }[jogo];
+  document.title = rotulos[0];
+  document.querySelector("h1").textContent = rotulos[1];
   document.querySelector(".aviso").innerHTML =
     "Segura o celular <b>firme com as duas mãos</b>, apontando pra tela. " +
     "Aponta pro <b>meio da tela</b> e toca em <b>Calibrar centro</b> antes de jogar. " +
-    "Mexer o celular move a raquete; o botão grande <b>saca e bate</b>.";
-  $("atirar").textContent = "🎾 BATER / SACAR";
+    rotulos[2];
+  $("atirar").textContent = rotulos[3];
   $("recarregar").style.display = "none";
   $("linhaStartCoin").style.display = "none";
 }
@@ -145,7 +158,7 @@ function enviarOrientacao(forcado) {
   var agora = Date.now();
   if (!forcado && agora - ultimoEnvio < 33) return;
   ultimoEnvio = agora;
-  if (ehTenis)
+  if (ehControle)
     enviar({ alpha: ultimaOrientacao.alpha, beta: ultimaOrientacao.beta,
              gamma: ultimaOrientacao.gamma,
              shootSeq: shootSeq, calibSeq: calibSeq, ts: agora });
@@ -173,7 +186,7 @@ function conectar() {
   conectado = false;
   peer = new Peer({ debug: 0 });
   peer.on("open", function () {
-    conn = peer.connect((ehTenis ? "rdm-ctrl-" : "mao-na-mira-") +
+    conn = peer.connect((ehControle ? "rdm-ctrl-" : "mao-na-mira-") +
                         sala.toLowerCase(), { reliable: true });
     conn.on("open", function () {
       conectado = true;
@@ -241,14 +254,14 @@ function ligarSensor() {
       gotEvent = true;
       $("atirar").style.display = "block";
       $("linhaAcoes").style.display = "flex";
-      if (!ehTenis) $("linhaStartCoin").style.display = "flex";
+      if (!ehControle) $("linhaStartCoin").style.display = "flex";
       $("ativar").style.display = "none";
       status(conectado
         ? "Sensor ligado! Aponta pro meio da TV, calibra o centro " +
           "e joga: mexe o celular pra mirar, toca pra atirar."
         : "Sensor ligado. Aguardando conectar no PC…",
         conectado ? "ok" : "");
-      if (ehTenis) { calibSeq++; enviar({ calibSeq: calibSeq, ts: Date.now() }); }
+      if (ehControle) { calibSeq++; enviar({ calibSeq: calibSeq, ts: Date.now() }); }
       else enviar({ type: "calibrate" });
       setTimeout(function () { enviarOrientacao(true); }, 150);
     }
@@ -290,7 +303,7 @@ $("ativar").addEventListener("click", function () {
 
 function mostrarControles(modo){
   $("atirar").style.display="block";$("linhaAcoes").style.display="flex";
-  if(!ehTenis)$("linhaStartCoin").style.display="flex";
+  if(!ehControle)$("linhaStartCoin").style.display="flex";
   if(modo==="dedo"){$("pad").style.display="block";$("usarDedo").style.display="none";}
 }
 $("usarDedo").addEventListener("click",function(){
@@ -310,7 +323,7 @@ function botao(id, tipo, vibra) {
     ev.preventDefault();
     if (navigator.vibrate) navigator.vibrate(vibra);
     var ok;
-    if (ehTenis && tipo === "shoot") {
+    if (ehControle && tipo === "shoot") {
       shootSeq++;
       ok = enviar({ shootSeq: shootSeq, ts: Date.now() });
     } else ok = enviar({ type: tipo });
@@ -327,7 +340,7 @@ $("calibrar").addEventListener("pointerdown", function (ev) {
   ev.preventDefault();
   if (navigator.vibrate) navigator.vibrate(15);
   var okCalib;
-  if (ehTenis) { calibSeq++; okCalib = enviar({ calibSeq: calibSeq, ts: Date.now() }); }
+  if (ehControle) { calibSeq++; okCalib = enviar({ calibSeq: calibSeq, ts: Date.now() }); }
   else okCalib = enviar({ type: "calibrate" });
   if (okCalib) {
     /* Reenvia a pose atual: ela vira o centro mesmo parado. */
