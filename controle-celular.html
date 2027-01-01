@@ -4,203 +4,236 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
-<title>Controle pelo celular — RDM Studio</title>
-<script src="camera-core.js"></script>
+<title>Celular pistola — Mão na Mira</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    background: #0a1a2a; color: #f4f7fb;
+    background: radial-gradient(120% 120% at 50% 0%, #16263f, #0a1220);
+    color: #f4f7fb;
     display: flex; flex-direction: column; align-items: center;
-    gap: 14px; padding: max(18px, env(safe-area-inset-top)) 18px
-      max(18px, env(safe-area-inset-bottom));
+    gap: 12px; padding: max(16px, env(safe-area-inset-top)) 16px
+      max(16px, env(safe-area-inset-bottom));
     overscroll-behavior: none; touch-action: manipulation;
     user-select: none; -webkit-user-select: none;
   }
-  h1 { font-size: 22px; margin: 4px 0 0; text-align: center; }
-  .sala { font-size: 15px; color: #ffe9b0; font-weight: 700; letter-spacing: .12em; }
+  h1 { font-size: 23px; margin: 2px 0 0; text-align: center; }
+  .sala { font-size: 16px; color: #ffd23e; font-weight: 800;
+    letter-spacing: .22em; }
   .aviso {
-    max-width: 420px; text-align: center; font-size: 15.5px; line-height: 1.45;
+    max-width: 430px; text-align: center; font-size: 15.5px; line-height: 1.45;
     background: rgba(255,210,62,.12); border: 2px solid rgba(255,210,62,.55);
     border-radius: 14px; padding: 10px 14px;
   }
-  #status { min-height: 44px; max-width: 420px; text-align: center;
-    font-size: 15px; line-height: 1.4; color: #bcd6ee; }
+  #status { min-height: 44px; max-width: 430px; text-align: center;
+    font-size: 15.5px; line-height: 1.4; color: #bcd6ee; font-weight: 600; }
+  #status.ok { color: #4ade80; }
   #status.erro { color: #ffb3ab; }
-  #status.ok { color: #9be8b4; font-weight: 700; }
   button {
     font-family: inherit; font-weight: 900; border: 0; cursor: pointer;
-    border-radius: 18px; min-height: 56px; padding: 14px 26px; font-size: 18px;
+    border-radius: 18px; min-height: 56px; padding: 14px 22px; font-size: 18px;
+    touch-action: none;
   }
+  button:active { transform: translateY(3px); }
   #ativar { background: #ffd23e; color: #17324a; box-shadow: 0 5px 0 #b98f12; }
-  #ativar:active { transform: translateY(3px); box-shadow: 0 2px 0 #b98f12; }
   #atirar {
-    flex: 1; width: min(92vw, 440px); min-height: 180px;
+    flex: 1; width: min(94vw, 450px); min-height: 170px;
     background: radial-gradient(circle at 50% 38%, #ff7a59, #e63b2e 70%);
-    color: #fff; font-size: 34px; letter-spacing: .06em;
+    color: #fff; font-size: 36px; letter-spacing: .06em;
     border-radius: 28px; box-shadow: 0 8px 0 #8f1d14;
     display: none;
   }
   #atirar:active { transform: translateY(5px); box-shadow: 0 3px 0 #8f1d14; }
-  #calibrar { background: #173a56; color: #dcecfb; display: none; }
-  #reconectar { background: #ffd23e; color: #17324a; display: none; }
+  .linha { display: none; gap: 10px; width: min(94vw, 450px); }
+  .linha button { flex: 1; }
+  #recarregar { background: #2563eb; color: #fff;
+    box-shadow: 0 5px 0 #1e3a8a; }
+  #calibrar { background: #173a56; color: #dcecfb;
+    box-shadow: 0 5px 0 #0b2236; }
+  .linha.pequena button { min-height: 48px; font-size: 15px;
+    background: #1c2740; color: #bcd6ee; }
   #manual { display: none; gap: 10px; flex-wrap: wrap; justify-content: center; }
   #manual input {
     font: inherit; font-size: 20px; font-weight: 800; text-align: center;
-    text-transform: uppercase; letter-spacing: .2em; width: 190px;
+    text-transform: uppercase; letter-spacing: .2em; width: 210px;
     padding: 12px; border-radius: 14px; border: 2px solid #2c587e;
     background: #10283f; color: #fff;
   }
   #manual button { background: #ffd23e; color: #17324a; }
-  #leitura { font-size: 12.5px; color: #7fa3c4; font-variant-numeric: tabular-nums; }
+  #leitura { font-size: 12.5px; color: #7fa3c4;
+    font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
-  <h1>📱 Seu celular é o controle</h1>
+  <h1>📱 Celular pistola</h1>
   <div class="sala" id="salaLabel"></div>
-  <div class="aviso">Segura o celular <b>firme com as duas mãos</b>, apontando pra TV
-    como uma mira. Aponta pro meio da tela e toca em <b>Calibrar centro</b> antes de jogar.</div>
-  <div id="status">Conectando com a tela do jogo…</div>
+  <div class="aviso">Segura o celular <b>firme com as duas mãos</b>, apontando
+    pra TV como uma pistola. Aponta pro <b>meio da tela</b> e toca em
+    <b>Calibrar centro</b> antes de jogar.</div>
+  <div id="status">Conectando na sala…</div>
 
   <form id="manual">
-    <input id="codigo" maxlength="8" autocomplete="off" placeholder="CÓDIGO" aria-label="Código da sala">
+    <input id="codigo" maxlength="8" autocomplete="off" placeholder="CÓDIGO"
+      aria-label="Código da sala">
     <button type="submit">Entrar</button>
   </form>
 
   <button id="ativar" type="button">Ativar sensor</button>
   <button id="atirar" type="button">🎯 ATIRAR</button>
-  <button id="calibrar" type="button">◎ Calibrar centro</button>
-  <button id="reconectar" type="button">🔁 Tentar conectar de novo</button>
+  <div class="linha" id="linhaAcoes">
+    <button id="recarregar" type="button">🔄 Recarregar</button>
+    <button id="calibrar" type="button">◎ Calibrar centro</button>
+  </div>
+  <div class="linha pequena" id="linhaStartCoin">
+    <button id="start" type="button">▶ Start</button>
+    <button id="coin" type="button">🪙 Coin</button>
+  </div>
   <div id="leitura" aria-hidden="true"></div>
 
 <script>
 "use strict";
-/* Celular como controle: giroscópio (alpha/beta/gamma) + toque
-   grande, via camera-core.js (PhoneSender). Transporte: WebRTC
-   pelo PeerJS cloud público (grátis, sem servidor nosso) — o
-   Firebase bloqueava controleCelular/<sala> com 401, então não
-   é mais usado aqui. Se a conexão falhar, a tela diz o erro de
-   verdade — nada finge que conectou. */
-var PEERJS_CDNS = [
-  "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
-  "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
-];
+/* Celular pistola do Mão na Mira: giroscópio mira, toque atira,
+   botão recarrega. Conexão direta com a página host no PC via
+   PeerJS/WebRTC (sinalização gratuita na nuvem do PeerJS, dados
+   ponto a ponto — mesma rede ou internet). O transporte antigo
+   pelo banco de dados estava bloqueado por regra (401). */
 var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-var jogo = (params.get("jogo") || "").toLowerCase();
 var $ = function (id) { return document.getElementById(id); };
-var sender = null, transport = null, sensorOn = false, gotEvent = false;
-var conectado = false, erroFatal = false;
+var peer = null, conn = null, conectado = false;
+var sensorOn = false, gotEvent = false, ultimaOrientacao = null;
+var ultimoEnvio = 0, retryTimer = null;
 
-if (jogo === "tenis") $("atirar").textContent = "🎾 BATER / SACAR";
-
-function status(msg, classe) {
-  $("status").textContent = msg;
-  $("status").className = classe || "";
+function status(msg, cls) {
+  var el = $("status");
+  el.textContent = msg;
+  el.className = cls || "";
 }
-function mostrarErro(msg) {
-  erroFatal = true;
-  status(msg, "erro");
-  $("reconectar").style.display = "block";
-}
-$("reconectar").addEventListener("click", function () { location.reload(); });
-
-function loadPeerJS(i) {
-  return new Promise(function (resolve, reject) {
-    if (window.Peer) return resolve(window.Peer);
-    if (i >= PEERJS_CDNS.length)
-      return reject(new Error("Não consegui baixar a biblioteca de conexão " +
-        "(PeerJS) de nenhum CDN. Confere a internet do celular e recarrega."));
-    var s = document.createElement("script");
-    s.src = PEERJS_CDNS[i];
-    s.onload = function () {
-      if (window.Peer) resolve(window.Peer); else loadPeerJS(i + 1).then(resolve, reject);
-    };
-    s.onerror = function () { loadPeerJS(i + 1).then(resolve, reject); };
-    document.head.appendChild(s);
-  });
-}
-
-function onTransportStatus(estado, detalhe) {
-  if (estado === "conectado") {
-    conectado = true; erroFatal = false;
-    $("reconectar").style.display = "none";
-    if (gotEvent)
-      status("✅ Conectado com a tela do jogo! Mexe o celular pra mover, " +
-        "toca no botão grande pra " + (jogo === "tenis" ? "sacar/bater." : "atirar."), "ok");
-    else
-      status("✅ Conectado com a tela do jogo! Agora toca em Ativar sensor.", "ok");
-  } else if (estado === "conectando") {
-    status("Conectando com a tela do jogo…");
-  } else if (estado === "aguardando-host") {
-    status("Procurando a tela do jogo (sala " + sala + ")… confere se o jogo " +
-      "está aberto na tela do QR/código. Tentando de novo…");
-  } else if (estado === "desconectado") {
-    conectado = false;
-    if (!erroFatal)
-      status("Conexão com a tela caiu. Tentando reconectar sozinho — " +
-        "mantém o jogo aberto na outra tela…", "erro");
-  } else if (estado === "erro") {
-    conectado = false;
-    mostrarErro((detalhe && detalhe.message) ||
-      "A conexão falhou. Confere a internet dos dois aparelhos e tenta de novo.");
+function enviar(obj) {
+  if (conn && conn.open) {
+    try { conn.send(obj); return true; } catch (e) { return false; }
   }
+  return false;
+}
+function enviarOrientacao(forcado) {
+  if (!ultimaOrientacao) return;
+  var agora = Date.now();
+  if (!forcado && agora - ultimoEnvio < 33) return;
+  ultimoEnvio = agora;
+  enviar({ type: "aim", alpha: ultimaOrientacao.alpha,
+           beta: ultimaOrientacao.beta,
+           gamma: ultimaOrientacao.gamma });
+}
+
+function agendarReconexao() {
+  if (retryTimer) return;
+  retryTimer = setTimeout(function () {
+    retryTimer = null;
+    conectar();
+  }, 3000);
+}
+function conectar() {
+  if (!sala) return;
+  if (typeof Peer === "undefined") {
+    status("Não carregou o PeerJS (sem internet?). Confira a " +
+      "conexão do celular e recarregue a página.", "erro");
+    return;
+  }
+  try { if (peer) peer.destroy(); } catch (e) {}
+  conectado = false;
+  peer = new Peer({ debug: 0 });
+  peer.on("open", function () {
+    conn = peer.connect("mao-na-mira-" + sala.toLowerCase(),
+                        { reliable: true });
+    conn.on("open", function () {
+      conectado = true;
+      status(gotEvent
+        ? "Conectado! Aponta pro meio da TV, calibra o centro e joga."
+        : "Conectado no PC! Agora toca em Ativar sensor.", "ok");
+      enviarOrientacao(true);
+    });
+    conn.on("close", function () {
+      conectado = false;
+      status("Conexão caiu. Tentando de novo… (a página do QR " +
+        "precisa ficar aberta no PC)");
+      agendarReconexao();
+    });
+    conn.on("error", function () {
+      conectado = false;
+      agendarReconexao();
+    });
+  });
+  peer.on("error", function (err) {
+    var tipo = err && err.type ? err.type : "";
+    conectado = false;
+    if (tipo === "peer-unavailable")
+      status("Procurando a sala " + sala + "… Confira se a página " +
+        "do QR está aberta no PC e se o código está certo. " +
+        "Tentando de novo sozinho.");
+    else if (tipo === "network" || tipo === "server-error" ||
+             tipo === "socket-error" || tipo === "socket-closed")
+      status("Sem contato com o servidor de conexão (internet?). " +
+        "Tentando de novo sozinho…");
+    else
+      status("Erro de conexão (" + (tipo || err) + "). " +
+        "Tentando de novo sozinho…");
+    agendarReconexao();
+  });
+  peer.on("disconnected", function () {
+    if (!conectado) agendarReconexao();
+  });
 }
 
 if (!sala) {
   $("salaLabel").textContent = "SEM CÓDIGO NA URL";
-  status("Escaneia o QR da tela do jogo ou digita o código da sala:");
+  status("Escaneia o QR da tela do PC ou digita o código da sala:");
   $("manual").style.display = "flex";
   $("ativar").style.display = "none";
   $("manual").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var code = $("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code)
-      location.search = "?sala=" + encodeURIComponent(code) +
-        (jogo ? "&jogo=" + encodeURIComponent(jogo) : "");
+    if (code) location.search = "?sala=" + encodeURIComponent(code);
   });
 } else {
   $("salaLabel").textContent = "SALA " + sala;
-  loadPeerJS(0).then(function () {
-    transport = CameraCore.createPeerTransport({
-      role: "guest",
-      onStatus: onTransportStatus
-    });
-    sender = new CameraCore.PhoneSender({
-      sala: sala, throttleMs: 33, transport: transport
-    });
-    transport.connect(sala);   // conecta já, antes mesmo do sensor
-  }).catch(function (e) { mostrarErro(e.message); });
+  conectar();
 }
 
 function ligarSensor() {
-  if (sensorOn) return;
+  if (sensorOn || !sala) return;
   sensorOn = true;
   window.addEventListener("deviceorientation", function (ev) {
     if (ev.alpha === null && ev.beta === null) return;
+    ultimaOrientacao = { alpha: ev.alpha || 0, beta: ev.beta || 0,
+                         gamma: ev.gamma || 0 };
     if (!gotEvent) {
       gotEvent = true;
       $("atirar").style.display = "block";
-      $("calibrar").style.display = "block";
+      $("linhaAcoes").style.display = "flex";
+      $("linhaStartCoin").style.display = "flex";
       $("ativar").style.display = "none";
-      if (conectado)
-        status("✅ Sensor ligado e conectado! Aponta pro meio da TV, toca em " +
-          "Calibrar centro e joga.", "ok");
-      else if (!erroFatal)
-        status("Sensor ligado! Conectando com a tela do jogo…");
+      status(conectado
+        ? "Sensor ligado! Aponta pro meio da TV, calibra o centro " +
+          "e joga: mexe o celular pra mirar, toca pra atirar."
+        : "Sensor ligado. Aguardando conectar no PC…",
+        conectado ? "ok" : "");
+      enviar({ type: "calibrate" });
+      setTimeout(function () { enviarOrientacao(true); }, 150);
     }
     $("leitura").textContent =
-      "α " + Math.round(ev.alpha || 0) + "°  β " + Math.round(ev.beta || 0) +
-      "°  γ " + Math.round(ev.gamma || 0) + "°";
-    if (sender)
-      sender.sendOrientation({ alpha: ev.alpha, beta: ev.beta, gamma: ev.gamma });
+      "α " + Math.round(ultimaOrientacao.alpha) + "°  β " +
+      Math.round(ultimaOrientacao.beta) + "°  γ " +
+      Math.round(ultimaOrientacao.gamma) + "°";
+    enviarOrientacao(false);
   });
   setTimeout(function () {
     if (!gotEvent)
-      mostrarErro("Nenhum dado do sensor chegou. Este aparelho/navegador pode " +
-        "não liberar o giroscópio pra página — tenta no Chrome/Safari " +
-        "atualizado, fora de navegador interno de aplicativo.");
+      status("Nenhum dado do sensor chegou. Este aparelho/navegador " +
+        "pode não liberar o giroscópio pra página — tenta no " +
+        "Chrome/Safari atualizado, fora de navegador interno de " +
+        "aplicativo.", "erro");
   }, 3500);
   if (navigator.wakeLock && navigator.wakeLock.request)
     navigator.wakeLock.request("screen").catch(function () {});
@@ -212,23 +245,42 @@ $("ativar").addEventListener("click", function () {
       typeof DeviceOrientationEvent.requestPermission === "function") {
     DeviceOrientationEvent.requestPermission().then(function (r) {
       if (r === "granted") ligarSensor();
-      else mostrarErro("Permissão do sensor negada. Libera em Ajustes → Safari → " +
-        "Movimento e orientação, depois recarrega a página.");
-    }).catch(function (e) { mostrarErro(e && e.message || String(e)); });
+      else status("Permissão do sensor negada. Libera em Ajustes → " +
+        "Safari → Movimento e orientação, depois recarrega a " +
+        "página.", "erro");
+    }).catch(function (e) {
+      status("Não consegui pedir permissão do sensor (" + e + ").",
+             "erro");
+    });
   } else {
     ligarSensor();
   }
 });
 
-$("atirar").addEventListener("pointerdown", function (ev) {
+function botao(id, tipo, vibra) {
+  $(id).addEventListener("pointerdown", function (ev) {
+    ev.preventDefault();
+    if (navigator.vibrate) navigator.vibrate(vibra);
+    if (!enviar({ type: tipo }))
+      status("Ainda não conectou no PC — o toque não foi. " +
+        "Confira a página do QR aberta no PC.");
+  });
+}
+botao("atirar", "shoot", 25);
+botao("recarregar", "reload", 15);
+botao("start", "start", 15);
+botao("coin", "coin", 15);
+$("calibrar").addEventListener("pointerdown", function (ev) {
   ev.preventDefault();
-  if (navigator.vibrate) navigator.vibrate(25);
-  if (sender) sender.shoot();
-});
-$("calibrar").addEventListener("click", function () {
-  if (sender) sender.calibrate();
-  if (conectado)
-    status("◎ Centro calibrado onde você está apontando. Segura firme!", "ok");
+  if (navigator.vibrate) navigator.vibrate(15);
+  if (enviar({ type: "calibrate" })) {
+    /* Reenvia a pose atual: ela vira o centro mesmo parado. */
+    setTimeout(function () { enviarOrientacao(true); }, 150);
+    status("Centro calibrado onde você está apontando. Segura firme!",
+           "ok");
+  } else {
+    status("Ainda não conectou no PC — calibração não foi.");
+  }
 });
 </script>
 </body>
