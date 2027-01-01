@@ -106,14 +106,15 @@
    Dois protocolos na mesma página:
    - padrão: celular pistola do Mão na Mira (peer
      "mao-na-mira-<sala>", mensagens {type:"aim"|"shoot"|...});
-   - ?jogo=tenis|golfe|sinuca: controle dos jogos de câmera
+   - ?jogo=tenis|golfe|sinuca|kart: controle dos jogos de câmera
      (peer "rdm-ctrl-<sala>", payload do camera-core
      {alpha,beta,gamma,shootSeq,calibSeq}). */
 var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 var jogo = (params.get("jogo") || "").toLowerCase();
 var ehTenis = jogo === "tenis";
-var ehControle = ehTenis || jogo === "golfe" || jogo === "sinuca";
+var ehControle = ehTenis || jogo === "golfe" || jogo === "sinuca" ||
+                 jogo === "kart";
 var shootSeq = 0, calibSeq = 0;
 var $ = function (id) { return document.getElementById(id); };
 if (ehControle) {
@@ -126,7 +127,10 @@ if (ehControle) {
       "⛳ CARREGAR / TACAR"],
     sinuca: ["Celular taco — Sinuca", "📱 Celular taco 🎱",
       "Girar o celular <b>mira</b>; o botão grande <b>carrega a força</b> e, tocando de novo, <b>taca</b>.",
-      "🎱 CARREGAR / TACAR"]
+      "🎱 CARREGAR / TACAR"],
+    kart: ["Celular volante — Kart Capivara", "📱 Celular volante 🏎️",
+      "Girar o celular como <b>volante</b> vira o kart; inclinar pra frente/trás <b>acelera/freia</b>; o botão grande <b>usa o item</b>.",
+      "🎁 USAR ITEM"]
   }[jogo];
   document.title = rotulos[0];
   document.querySelector("h1").textContent = rotulos[1];
