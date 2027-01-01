@@ -247,6 +247,22 @@ h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;font-size:
   #powerBar{height:min(34vh,220px)}#spinBox{top:calc(84px + env(safe-area-inset-top,0px))}
   #spinBall{width:36px;height:36px}}
 </style>
+<style data-audit-fix>
+/* menu horizontal baixo (ex. 844x390): tudo cabe sem rolar; retrato intacto */
+@media (orientation:landscape) and (max-height:500px){
+  #scr-menu{gap:5px;padding:44px 16px 6px;justify-content:center}
+  #scr-menu h1{font-size:46px}
+  #scr-menu .rule{margin:0 10px}
+  #scr-menu .sub{font-size:14px;line-height:1.3}
+  #scr-menu .btn{min-height:38px;padding:7px 20px;font-size:16px;border-radius:11px}
+  #scr-menu .btn.primary{min-height:43px;font-size:17px}
+  #scr-menu .btn.small{min-height:34px!important;padding:6px 14px;font-size:14px!important}
+  #scr-menu .seg{padding:3px}
+  #scr-menu .seg button{min-height:32px;padding:5px 14px;font-size:14px}
+  #scr-menu .row{gap:8px}
+  #scr-menu .sub.foot{font-size:12.5px}
+}
+</style>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -320,7 +336,7 @@ h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;font-size:
     <p class="hint">1️⃣ Escaneia o QR com o celular (ou abre
       <b>462juvino.github.io/controle-celular.html</b> e digita o código)<br>
       2️⃣ No celular, toca em <b>Ativar sensor</b> e <b>Calibrar centro</b> apontando pra tela<br>
-      3️⃣ Gira o celular pra <b>mirar</b> · botão grande <b>carrega a força</b>, toca de novo pra <b>tacar</b> 🎱<br>
+      3️⃣ Gira o celular pra <b>mirar</b> · toca no botão grande, <b>puxa o celular pra trás</b> pra força e toca de novo pra <b>tacar</b> 🎱<br>
       Sem câmera neste modo — só internet nos dois aparelhos.</p>
     <img id="phoneQr" alt="QR pra abrir o controle no celular">
     <div id="phoneCode">······</div>
@@ -370,10 +386,10 @@ h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;font-size:
       <div>✋ <b>Mão aberta</b> — nos menus é o cursor: mão no meio da câmera = cursor no meio da tela, segue a mão 1:1; anel verde encheu sobre o botão = armou, fecha ✊ pra clicar. No jogo, mover a mão <b>mira</b></div>
       <div>✊ <b>Pra clicar:</b> primeiro mão <b>aberta sobre o botão</b>, depois <b>fecha a mão ✊</b> sobre ele. Chegar já fechado não clica</div>
       <div>🎱 <b>Na mesa:</b> mão pra esquerda/direita <b>gira a mira</b> (centro para); a linha mostra onde a branca encosta e pra onde a bola alvo vai. Mão <b>alta = efeito que segue</b>, mão <b>baixa = puxa a branca</b> pra trás; balanço lateral ao soltar dá efeito de lado 🌀</div>
-      <div>✊ <b>Tacada:</b> fecha a mão ✊ pra <b>carregar a força</b> (o taco puxa pra trás), abre ✋ pra tacar. Botão ◎ troca entre câmera atrás do taco e vista de cima</div>
+      <div>✊ <b>Tacada:</b> fecha a mão ✊ e <b>puxa pra baixo ou afasta da câmera</b> — o taco puxa pra trás e a força sobe conforme afasta; <b>abre ✋ pra tacar</b> (fechar e abrir direto = tacada fraquinha). Botão ◎ troca entre câmera atrás do taco e vista de cima</div>
       <div>✊⬆️ <b>Punho bem alto segurado</b> — volta nos menus</div>
       <div>🙏 <b>Mãos juntas no peito</b> — pausa / continua (só no jogo)</div>
-      <div>📱 <b>Celular:</b> escaneia o QR, ativa o sensor, calibra o centro apontando pra tela; girar o celular mira e o botão grande carrega/solta — sem câmera</div>
+      <div>📱 <b>Celular:</b> escaneia o QR, ativa o sensor, calibra o centro apontando pra tela; girar o celular mira; toca no botão, puxa o celular pra trás pra força e toca de novo pra tacar — sem câmera</div>
       <div>✋ <b>Mão principal travada:</b> na calibração levanta a mão principal aberta e segura pra escolher o lado. Depois a outra mão não rouba cursor nem mira — só pausa 🙏. Sumiu? Levanta a <b>mesma</b> mão; trocar só recalibrando aqui</div>
     </div>
     <p class="hint">Encaçapou qualquer bola numerada, <b>continua jogando</b>. Derrubar a branca ou não encostar em nenhuma é <b>falta</b> e passa a vez (a branca volta pro ponto). Quem encaçapar <b>8 bolas</b> primeiro vence — ou quem tiver mais quando a mesa limpar. No 1P você enfrenta a máquina no nível escolhido.</p>
@@ -1018,7 +1034,7 @@ const G={balls:rackBalls(),phase:"idle",turn:0,level:"normal",
   scores:[0,0],streak:[0,0],bestStreak:0,aimAng:0,charge:0,
   chargeDir:1,charging:false,chargeT:0,view:"cue",cpuT:0,
   shotPocketed:[],shotFoul:false,shotContact:false,msgT:0,
-  camPos:null,camLook:null,cuePull:0,lastClackAt:0,
+  camPos:null,camLook:null,cuePull:0,lastClackAt:0,lastPalm:0,pullSrc:null,pullAnchorY:.5,pullAnchorPalm:0,
   cueAnimT:9,cueAnimPull:0,cueAnimAng:0,cueAnimX:0,cueAnimZ:0};
 function names(){return mode==="2p"?["AZUL","VERMELHO"]:["VOCÊ","MÁQUINA"];}
 function isCpuTurn(){return mode!=="2p"&&G.turn===1;}
@@ -1027,8 +1043,8 @@ const GAME={
   icon:"🎱",phoneGame:"sinuca",startLabel:"Começar",hasViewBtn:true,
   storeKey:"sinucaCamera.v1",
   blankStore:()=>({results:[],wins:0,matches:0,pocketed:0,bestStreak:0}),
-  phoneToast:"📱 Gira o celular pra mirar · botão grande carrega e solta a tacada",
-  testToast:"🖱️ Mouse mira na mesa · segura pra carregar força, solta pra tacar",
+  phoneToast:"📱 Gira pra mirar · toca, puxa o celular pra trás e toca pra tacar",
+  testToast:"🖱️ Mouse mira · segura e arrasta pra baixo pra puxar o taco, solta pra tacar",
   init(){ G.balls=rackBalls(); },
   setOpt(v){ G.level=v; },
   hud(){const n=names();
@@ -1055,9 +1071,13 @@ const GAME={
   },
   beginPlay(){ G.phase="aim"; promptAim(); updateHUD(); },
   toMenu(){ G.phase="idle"; setPower(null); showPrompt(""); },
-  onActionDown(){ if(G.phase!=="aim"||isCpuTurn())return;
-    G.phase="charge";G.charging=true;G.charge=0;G.chargeDir=1;G.chargeT=0;
-    showPrompt(""); },
+  onActionDown(src){ if(G.phase!=="aim"||isCpuTurn())return;
+    G.phase="charge";G.charging=true;G.charge=.12;G.chargeDir=1;G.chargeT=0;
+    G.pullSrc=src||"mouse";G.pullAnchorY=aim.y;G.pullAnchorPalm=G.lastPalm||0;
+    G.cuePull=.04;setPower(G.charge,"12%");
+    showPrompt(G.pullSrc==="hand"?"✊ Puxa a mão pra baixo / afasta da câmera = taco pra trás · abre ✋ pra tacar":
+      G.pullSrc==="phone"?"📱 Inclina/puxa o celular pra trás = força · toca de novo pra tacar":
+      "🖱️ Arrasta pra baixo = puxa o taco · solta pra tacar"); },
   onActionUp(){ if(G.phase!=="charge")return; strike(); },
   cancelCharge(){ if(G.phase!=="charge")return;
     G.phase="aim";G.charging=false;G.charge=0;G.cuePull=.05;
@@ -1085,9 +1105,9 @@ function promptAim(){
   if(screen!=="game")return;
   if(isCpuTurn()){showPrompt("🤖 Vez da máquina…");return;}
   const who=mode==="2p"?names()[G.turn]+" · ":"";
-  showPrompt(who+(phoneMode?"gira pra mirar · botão carrega/solta":
-    camOn&&!testMode?"mão esquerda/direita gira a mira · ✊ carrega, abre pra tacar":
-    "mouse mira · segura pra carregar força")+" · ◎ vista");
+  showPrompt(who+(phoneMode?"📱 gira pra mirar · toca, puxa o celular pra trás e toca pra tacar":
+    camOn&&!testMode?"✋ mão mira · ✊ fecha e puxa pra baixo/afasta · abre ✋ pra tacar":
+    "🖱️ mouse mira · segura e arrasta pra baixo pra puxar · solta pra tacar")+" · ◎ vista");
 }
 function strike(){
   G.charging=false;G.phase="roll";setPower(null);
@@ -1166,7 +1186,7 @@ function finishMatch(){
 function stepGame(dt,now){
   if(G.phase==="aim"||G.phase==="charge"){
     if(!isCpuTurn()){
-      if(aim.src==="mouse"&&threeState==="ready"&&camera){
+      if(aim.src==="mouse"&&G.phase!=="charge"&&threeState==="ready"&&camera){
         /* mouse: mira pra onde o ponteiro aponta na mesa */
         const ray=new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2(aim.x*2-1,-(aim.y*2-1)),camera);
@@ -1178,7 +1198,7 @@ function stepGame(dt,now){
           if(Math.hypot(px-cue.x,pz-cue.z)>.05)
             G.aimAng=Math.atan2(pz-cue.z,px-cue.x);
         }
-      }else if(aim.src==="mouse"&&threeState==="failed"){
+      }else if(aim.src==="mouse"&&G.phase!=="charge"&&threeState==="failed"){
         const cue=G.balls[0];
         const px=(aim.x-.5)*3.4,pz=(aim.y-.5)*1.9;
         if(Math.hypot(px-cue.x,pz-cue.z)>.05)
@@ -1190,11 +1210,25 @@ function stepGame(dt,now){
     }
     if(G.phase==="charge"){
       G.chargeT+=dt;
-      G.charge+=G.chargeDir*dt*.9;
-      if(G.charge>=1){G.charge=1;G.chargeDir=-1;}
-      if(G.charge<=0&&G.chargeDir<0){G.charge=0;G.chargeDir=1;}
+      /* forca procedural da puxada: mao desce/afasta da camera,
+         celular inclina pra tras, mouse/dedo arrasta pra baixo.
+         Tecla espaco e toque-toque sem arrastar: sobe devagar. */
+      const dy=aim.y-G.pullAnchorY;
+      let pull=.12;
+      if(G.pullSrc==="hand"){
+        const shrink=G.pullAnchorPalm>0&&G.lastPalm>0?
+          (G.pullAnchorPalm-G.lastPalm)/G.pullAnchorPalm:0;
+        pull=.12+Math.max(0,dy)*1.9+Math.max(0,shrink)*1.5;
+      }else if(G.pullSrc==="phone"){
+        pull=Math.max(.12+Math.abs(dy)*1.9,.12+G.chargeT*.3);
+      }else if(G.pullSrc==="key"){
+        pull=.12+G.chargeT*.75;
+      }else{
+        pull=Math.max(.12+Math.max(0,dy)*2.1,.12+G.chargeT*.22);
+      }
+      G.charge=clamp(pull,.08,1);
       setPower(G.charge,Math.round(G.charge*100)+"%");
-      G.cuePull=G.charge*.22;
+      G.cuePull=.03+G.charge*.24;
     }else G.cuePull=.05+Math.sin(now/420)*.015;
     updateHUD();
   }
@@ -2138,7 +2172,7 @@ const aim={x:.5,y:.5,src:"mouse",vx:0,vy:0,at:0};
 let actionHeld=false,actionSrc=null,fistWas=false,prevPhase="idle";
 /* punho do JOGO (menu segue estrito): fecha com ≤1 dedo estendido,
    solta com ≥2 — punho parcial de verdade conta, sem travar */
-function gameFist(extended,was){return was?extended<2:extended<=1;}
+function gameFist(extended,was,openRatio){if(typeof extended!=="number")return openRatio<1.25;return was?(extended<2&&openRatio<1.45):(extended<=1||openRatio<1.22);}
 function setAim(x,y,src){ const now=performance.now();
   const dt=Math.max(1,now-aim.at)/1000;
   if(aim.at&&now-aim.at<400){aim.vx=aim.vx*.6+((x-aim.x)/dt)*.4;
@@ -2398,7 +2432,7 @@ function onHands(res){
     let vx=0,vy=0;
     if(prevHand&&now>prevHand.t&&now-prevHand.t<=450){
       const dt=(now-prevHand.t)/1000; vx=(cx-prevHand.cx)/dt; vy=(cy-prevHand.cy)/dt;}
-    const out={cx,cy,rawX:h.x,rawY:h.y,fist:h.open<1.18,open:h.open,
+    const out={cx,cy,rawX:h.x,rawY:h.y,fist:h.open<1.18,open:h.open,extended:h.extended,
       palmSize:h.palmSize,palmX:h.palmX,palmY:h.palmY,
       fistMenu:h.fistMenu,openMenu:h.openMenu,vx,vy,speed:Math.hypot(vx,vy),t:now};
     handList[0]=out; prevHand=out;
@@ -2411,7 +2445,7 @@ function onHands(res){
     if(screen==="game"&&!phoneMode){
       setAim(handList[0].cx,handList[0].cy,"hand");
       /* ✊ fecha = carrega força · abrir = solta a tacada (histerese) */
-      const fist=gameFist(handList[0].extended,fistWas);
+      const fist=gameFist(handList[0].extended,fistWas,handList[0].open);G.lastPalm=handList[0].palmSize||G.lastPalm;
       /* entrou na mira já de punho fechado (clique/contagem/vez da
          máquina): exige abrir antes — nada de carregar sozinho */
       if(G.phase==="aim"&&prevPhase!=="aim")fistWas=fist;
@@ -2426,7 +2460,7 @@ function onHands(res){
        now-lastHandAt>650){actionHeld=false;actionSrc=null;
       GAME.cancelCharge();}
     fistWas=false; }
-  $("camTag").textContent=handList[0]?(handList[0].fist?"✊ mão fechada":"✋ mão na mira")
+  $("camTag").textContent=handList[0]?(G.phase==="charge"&&G.pullSrc==="hand"?"✊ puxando… "+Math.round(G.charge*100)+"% · abre pra tacar":handList[0].fist?"✊ mão fechada":"✋ mão na mira")
     :MainLock.locked(0)?"✋ procurando a mão principal…":"✋ levanta a mão principal…";
   if(screen==="calib")calibTick(now);
 }
