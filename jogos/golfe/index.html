@@ -221,6 +221,21 @@ body[data-screen="game"] .tbtn{min-width:30px;height:30px;font-size:11px;opacity
   #prompt{bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
 
 </style>
+<style data-audit-fix>
+/* menu horizontal baixo (ex. 844x390): tudo cabe sem rolar; retrato intacto */
+@media (orientation:landscape) and (max-height:500px){
+  #scr-menu{gap:5px;padding:44px 16px 6px;justify-content:center}
+  #scr-menu h1{font-size:38px}
+  #scr-menu .sub{font-size:13.5px;padding:3px 14px}
+  #scr-menu .btn{min-height:38px;padding:7px 20px;font-size:16px;border-radius:14px}
+  #scr-menu .btn.primary{min-height:43px;font-size:18px}
+  #scr-menu .btn.small{min-height:34px!important;padding:6px 14px;font-size:14px!important}
+  #scr-menu .seg{padding:3px}
+  #scr-menu .seg button{min-height:32px;padding:5px 14px;font-size:14px}
+  #scr-menu .row{gap:8px}
+  #scr-menu .sub.foot{font-size:12.5px!important;padding:2px 12px}
+}
+</style>
 </head>
 <body>
 <canvas id="gl"></canvas>
