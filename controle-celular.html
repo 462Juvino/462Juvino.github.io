@@ -113,9 +113,8 @@ var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 var jogo = (params.get("jogo") || "").toLowerCase();
 var ehTenis = jogo === "tenis";
-var ehControle = ehTenis || jogo === "golfe" || jogo === "sinuca" ||
-                 jogo === "kart";
-var shootSeq = 0, calibSeq = 0;
+var ehControle = !!jogo;
+var shootSeq = 0, calibSeq = 0, shootUpSeq = 0;
 var $ = function (id) { return document.getElementById(id); };
 if (ehControle) {
   var rotulos = {
@@ -131,7 +130,11 @@ if (ehControle) {
     kart: ["Celular volante — Kart Capivara", "📱 Celular volante 🏎️",
       "Girar o celular como <b>volante</b> vira o kart; inclinar pra frente/trás <b>acelera/freia</b>; o botão grande <b>usa o item</b>.",
       "🎁 USAR ITEM"]
-  }[jogo];
+  }[jogo] || ["Celular controle", "📱 Celular controle 🎮",
+      "Mexer o celular move; o botão grande faz a <b>ação</b> do jogo. Balanço fraco/forte muda a força.",
+      "🎮 AÇÃO"];
+  var ACOES={pato:"🦆 ATIRAR",ninja:"🍉 CORTAR",balao:"🎈 ESTOURAR",basquete:"🏀 ARREMESSAR",boliche:"🎳 JOGAR BOLA",goleirao:"🧤 DEFENDER",bateria:"🥁 BATER",quebra:"🧱 LANÇAR",pula:"🏃 PULAR",corrida:"🏁 PULAR",boxe:"🥊 SOCAR",surf:"🏄 MANOBRA",imita:"💃 SEGURAR POSE",parede:"🕳️ SEGURAR POSE"};
+  if(ACOES[jogo])rotulos[3]=ACOES[jogo];
   document.title = rotulos[0];
   document.querySelector("h1").textContent = rotulos[1];
   document.querySelector(".aviso").innerHTML =
@@ -165,7 +168,7 @@ function enviarOrientacao(forcado) {
   if (ehControle)
     enviar({ alpha: ultimaOrientacao.alpha, beta: ultimaOrientacao.beta,
              gamma: ultimaOrientacao.gamma,
-             shootSeq: shootSeq, calibSeq: calibSeq, ts: agora });
+             shootSeq: shootSeq, shootUpSeq: shootUpSeq, calibSeq: calibSeq, ts: agora });
   else
     enviar({ type: "aim", alpha: ultimaOrientacao.alpha,
              beta: ultimaOrientacao.beta,
@@ -337,6 +340,9 @@ function botao(id, tipo, vibra) {
   });
 }
 botao("atirar", "shoot", 25);
+$("atirar").addEventListener("pointerup", function () {
+  if (ehControle) { shootUpSeq++; enviar({ shootUpSeq: shootUpSeq, ts: Date.now() }); }
+});
 botao("recarregar", "reload", 15);
 botao("start", "start", 15);
 botao("coin", "coin", 15);
