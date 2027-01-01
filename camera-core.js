@@ -20,6 +20,9 @@
      pro MediaPipe Tasks Vision, caindo sem quebrar.
    - PhoneController / PhoneSender — celular como controle
      (giroscópio + toque = atirar) com transporte plugável;
+     createPeerTransport usa WebRTC via PeerJS cloud público
+     (grátis, sem servidor nosso — o caminho em uso, porque as
+     regras do Firebase bloquearam controleCelular com 401);
      createFirebaseTransport usa o RTDB existente via REST,
      createMemoryTransport serve pra teste/demo local.
    ============================================================ */
@@ -560,6 +563,183 @@
     };
   }
 
+  /* Transporte WebRTC via PeerJS cloud público (grátis):
+     o host (TV/PC) registra o peer id derivado da sala e
+     aguarda; o celular conecta nesse id. Sinalização é do
+     servidor público do PeerJS (0.peerjs.com) e os dados vão
+     direto entre os aparelhos (WebRTC) — sem Firebase, sem
+     servidor nosso. Precisa da lib peerjs carregada na página
+     (window.Peer) ou injetada em opts.Peer (testes).
+     opts: { role: "host"|"guest", prefix, Peer, onStatus,
+             maxRetries, retryMs }
+     onStatus(estado, detalhe): "aguardando" (host no ar,
+     esperando o celular), "conectando", "aguardando-host"
+     (celular tentando de novo), "conectado", "desconectado",
+     "erro" (detalhe = Error com .code). Nada finge conexão:
+     "conectado" só quando o canal de dados abre de verdade. */
+  function peerIdForRoom(sala, prefix) {
+    return (prefix || "rdm-ctrl-") +
+      String(sala || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  function createPeerTransport(opts) {
+    opts = opts || {};
+    var role = opts.role === "host" ? "host" : "guest";
+    var prefix = opts.prefix || "rdm-ctrl-";
+    var maxRetries = isNum(opts.maxRetries) ? opts.maxRetries : 10;
+    var retryMs = isNum(opts.retryMs) ? opts.retryMs : 2000;
+    var onStatus = typeof opts.onStatus === "function" ? opts.onStatus : function () {};
+    var peer = null, conn = null, sala = null, closed = false;
+    var onPayload = null, onError = null, pending = null;
+    var retries = 0, retryTimer = null, everConnected = false;
+
+    function status(estado, detalhe) {
+      try { onStatus(estado, detalhe); } catch (e) { /* status não quebra o transporte */ }
+    }
+    function fail(code, msg) {
+      var e = new Error(msg); e.code = code;
+      status("erro", e);
+      if (onError) onError(e);
+      return e;
+    }
+    function peerImpl() {
+      return opts.Peer || (typeof global !== "undefined" ? global.Peer : null);
+    }
+    function wireConn(c) {
+      conn = c;
+      c.on("open", function () {
+        retries = 0; everConnected = true;
+        status("conectado", { sala: sala });
+        if (pending) { var p = pending; pending = null; try { c.send(p); } catch (e) {} }
+      });
+      c.on("data", function (data) {
+        if (onPayload && data && typeof data === "object") onPayload(data);
+      });
+      c.on("close", function () {
+        if (conn === c) conn = null;
+        if (!closed) status("desconectado", { sala: sala });
+      });
+      c.on("error", function (err) {
+        if (!closed) fail("PEER_CONN_ERROR",
+          "Erro no canal com o outro aparelho: " + (err && err.message || err));
+      });
+    }
+    function guestConnect() {
+      if (closed || !peer || peer.destroyed) return;
+      status(retries ? "aguardando-host" : "conectando", { sala: sala, tentativa: retries + 1 });
+      var c;
+      try {
+        c = peer.connect(peerIdForRoom(sala, prefix),
+          { reliable: true, serialization: "json" });
+      } catch (e) {
+        fail("PEER_CONNECT_ERROR", "Não consegui iniciar a conexão: " + (e && e.message || e));
+        return;
+      }
+      if (!c) { fail("PEER_CONNECT_ERROR", "O PeerJS não abriu a conexão."); return; }
+      wireConn(c);
+    }
+    function ensurePeer() {
+      if (peer && !peer.destroyed) return peer;
+      var PeerImpl = peerImpl();
+      if (!PeerImpl) {
+        fail("PEERJS_MISSING",
+          "A biblioteca PeerJS não carregou (CDN fora do ar ou sem internet).");
+        return null;
+      }
+      try {
+        peer = role === "host" ? new PeerImpl(peerIdForRoom(sala, prefix))
+                               : new PeerImpl();
+      } catch (e) {
+        fail("PEER_INIT_ERROR", "Não consegui iniciar o PeerJS: " + (e && e.message || e));
+        return null;
+      }
+      peer.on("open", function () {
+        if (closed) return;
+        if (role === "host") status("aguardando", { sala: sala });
+        else guestConnect();
+      });
+      peer.on("connection", function (c) {
+        if (role !== "host") { try { c.close(); } catch (e) {} return; }
+        if (conn && conn.open) { try { c.close(); } catch (e) {} return; } // 1 celular por sala
+        wireConn(c);
+      });
+      peer.on("disconnected", function () {
+        // caiu do servidor de sinalização; canal já aberto segue vivo
+        if (!closed && peer && !peer.destroyed) {
+          try { peer.reconnect(); } catch (e) {}
+        }
+      });
+      peer.on("error", function (err) {
+        if (closed) return;
+        var type = err && err.type;
+        if (type === "unavailable-id") {
+          fail("SALA_OCUPADA",
+            "Essa sala já está aberta em outra tela. Fecha a outra ou gera um código novo.");
+        } else if (type === "peer-unavailable" && role === "guest") {
+          // host ainda não abriu (ou já fechou): tenta de novo um tempo
+          if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+          if (retries < maxRetries) {
+            retries++;
+            status("aguardando-host", { sala: sala, tentativa: retries + 1 });
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(guestConnect, retryMs);
+          } else {
+            fail("HOST_NAO_ENCONTRADO",
+              "Não achei a tela do jogo com esse código. Confere se o jogo está " +
+              "aberto na tela do QR/código e se o código é o mesmo.");
+          }
+        } else if (type === "browser-incompatible") {
+          fail("SEM_WEBRTC", "Este navegador não suporta WebRTC, então o controle não conecta aqui.");
+        } else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed") {
+          fail("PEER_REDE",
+            "Falha de rede com o servidor de conexão do PeerJS. Confere a internet dos dois aparelhos.");
+        } else {
+          fail("PEER_ERROR", "Erro de conexão (" + (type || (err && err.message) || err) + ").");
+        }
+      });
+      return peer;
+    }
+    var api = {
+      kind: "peerjs",
+      role: role,
+      /* guest: começa a conectar já (antes do 1º envio);
+         host: registra a sala e aguarda o celular. */
+      connect: function (room) {
+        sala = String(room || "").toUpperCase();
+        closed = false;
+        ensurePeer();
+        if (role === "guest" && peer && peer.open && !conn) guestConnect();
+        return api;
+      },
+      send: function (room, payload) {
+        if (room && String(room).toUpperCase() !== sala) api.connect(room);
+        if (conn && conn.open) {
+          try { conn.send(payload); }
+          catch (e) { pending = Object.assign({}, pending, payload); }
+        } else {
+          // guarda o último estado pra entregar quando o canal abrir
+          pending = Object.assign({}, pending, payload);
+          if (!peer || peer.destroyed) ensurePeer();
+          else if (role === "guest" && peer.open && !conn) guestConnect();
+        }
+        return Promise.resolve(payload);
+      },
+      subscribe: function (room, payloadCb, errorCb) {
+        onPayload = payloadCb; onError = errorCb || null;
+        api.connect(room);
+        return function () { api.close(); };
+      },
+      isConnected: function () { return !!(conn && conn.open); },
+      close: function () {
+        closed = true;
+        clearTimeout(retryTimer);
+        if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+        if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+        pending = null;
+      }
+    };
+    return api;
+  }
+
   function PhoneController(opts) {
     opts = opts || {};
     this.transport = opts.transport || createMemoryTransport();
@@ -599,9 +779,12 @@
     if (!p || typeof p !== "object") return;
     this.connected = true;
     this.lastAt = isNum(nowMs) ? nowMs : Date.now();
-    if (isNum(p.calibSeq) && p.calibSeq !== this._calibSeq) {
+    if (isNum(p.calibSeq) &&
+        (this._calibSeq === null || p.calibSeq > this._calibSeq)) {
+      // seq só sobe: celular que reconectou recomeça do 0 e não
+      // pode disparar calibração/toque fantasma no host
+      if (this._calibSeq !== null) this._center = null; // próximo giro vira o centro
       this._calibSeq = p.calibSeq;
-      this._center = null;               // próximo giro vira o centro
     }
     if (isNum(p.alpha) && isNum(p.beta)) {
       if (!this._center) this._center = { alpha: p.alpha, beta: p.beta };
@@ -614,7 +797,7 @@
       this.pointer = { x: clamp(x, 0, 1), y: clamp(y, 0, 1) };
     }
     if (isNum(p.shootSeq)) {
-      if (this._shootSeq !== null && p.shootSeq !== this._shootSeq)
+      if (this._shootSeq !== null && p.shootSeq > this._shootSeq)
         this.onShoot({ x: this.pointer.x, y: this.pointer.y, seq: p.shootSeq });
       this._shootSeq = p.shootSeq;
     }
@@ -679,6 +862,8 @@
     PhoneSender: PhoneSender,
     createMemoryTransport: createMemoryTransport,
     createFirebaseTransport: createFirebaseTransport,
+    createPeerTransport: createPeerTransport,
+    peerIdForRoom: peerIdForRoom,
     generateRoomCode: generateRoomCode,
     roomUrl: roomUrl,
     qrImageUrl: qrImageUrl,

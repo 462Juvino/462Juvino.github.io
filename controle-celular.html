@@ -28,6 +28,7 @@
   #status { min-height: 44px; max-width: 420px; text-align: center;
     font-size: 15px; line-height: 1.4; color: #bcd6ee; }
   #status.erro { color: #ffb3ab; }
+  #status.ok { color: #9be8b4; font-weight: 700; }
   button {
     font-family: inherit; font-weight: 900; border: 0; cursor: pointer;
     border-radius: 18px; min-height: 56px; padding: 14px 26px; font-size: 18px;
@@ -43,6 +44,7 @@
   }
   #atirar:active { transform: translateY(5px); box-shadow: 0 3px 0 #8f1d14; }
   #calibrar { background: #173a56; color: #dcecfb; display: none; }
+  #reconectar { background: #ffd23e; color: #17324a; display: none; }
   #manual { display: none; gap: 10px; flex-wrap: wrap; justify-content: center; }
   #manual input {
     font: inherit; font-size: 20px; font-weight: 800; text-align: center;
@@ -59,7 +61,7 @@
   <div class="sala" id="salaLabel"></div>
   <div class="aviso">Segura o celular <b>firme com as duas mãos</b>, apontando pra TV
     como uma mira. Aponta pro meio da tela e toca em <b>Calibrar centro</b> antes de jogar.</div>
-  <div id="status">Toca em ativar pra liberar o sensor de movimento.</div>
+  <div id="status">Conectando com a tela do jogo…</div>
 
   <form id="manual">
     <input id="codigo" maxlength="8" autocomplete="off" placeholder="CÓDIGO" aria-label="Código da sala">
@@ -69,37 +71,82 @@
   <button id="ativar" type="button">Ativar sensor</button>
   <button id="atirar" type="button">🎯 ATIRAR</button>
   <button id="calibrar" type="button">◎ Calibrar centro</button>
+  <button id="reconectar" type="button">🔁 Tentar conectar de novo</button>
   <div id="leitura" aria-hidden="true"></div>
 
 <script>
 "use strict";
 /* Celular como controle: giroscópio (alpha/beta/gamma) + toque
-   = atirar, via camera-core.js (PhoneSender). Transporte padrão:
-   Firebase RTDB existente (authrdm-a82a6) no caminho novo
-   controleCelular/<sala>. Se as regras bloquearem, a tela diz
-   o bloqueio — nada finge que conectou. */
-var DATABASE_URL = "https://authrdm-a82a6-default-rtdb.firebaseio.com";
+   grande, via camera-core.js (PhoneSender). Transporte: WebRTC
+   pelo PeerJS cloud público (grátis, sem servidor nosso) — o
+   Firebase bloqueava controleCelular/<sala> com 401, então não
+   é mais usado aqui. Se a conexão falhar, a tela diz o erro de
+   verdade — nada finge que conectou. */
+var PEERJS_CDNS = [
+  "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+  "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+];
 var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+var jogo = (params.get("jogo") || "").toLowerCase();
 var $ = function (id) { return document.getElementById(id); };
-var sender = null, sensorOn = false, gotEvent = false, erroMostrado = false;
+var sender = null, transport = null, sensorOn = false, gotEvent = false;
+var conectado = false, erroFatal = false;
 
-function status(msg, erro) {
+if (jogo === "tenis") $("atirar").textContent = "🎾 BATER / SACAR";
+
+function status(msg, classe) {
   $("status").textContent = msg;
-  $("status").classList.toggle("erro", !!erro);
+  $("status").className = classe || "";
 }
-function mostrarErro(e) {
-  if (erroMostrado) return;
-  erroMostrado = true;
-  if (e && e.code === "PERMISSION_DENIED")
-    status("O Firebase bloqueou a escrita na sala (regras do banco). " +
-      "Precisa liberar leitura/escrita em controleCelular/<sala> no RTDB " +
-      "authrdm-a82a6 — até lá o controle não conecta.", true);
-  else
-    status("Não consegui falar com o servidor (" +
-      (e && e.message || e) + "). Confere a internet e recarrega.", true);
+function mostrarErro(msg) {
+  erroFatal = true;
+  status(msg, "erro");
+  $("reconectar").style.display = "block";
 }
-function enviar(p) { if (p && p.catch) p.catch(mostrarErro); }
+$("reconectar").addEventListener("click", function () { location.reload(); });
+
+function loadPeerJS(i) {
+  return new Promise(function (resolve, reject) {
+    if (window.Peer) return resolve(window.Peer);
+    if (i >= PEERJS_CDNS.length)
+      return reject(new Error("Não consegui baixar a biblioteca de conexão " +
+        "(PeerJS) de nenhum CDN. Confere a internet do celular e recarrega."));
+    var s = document.createElement("script");
+    s.src = PEERJS_CDNS[i];
+    s.onload = function () {
+      if (window.Peer) resolve(window.Peer); else loadPeerJS(i + 1).then(resolve, reject);
+    };
+    s.onerror = function () { loadPeerJS(i + 1).then(resolve, reject); };
+    document.head.appendChild(s);
+  });
+}
+
+function onTransportStatus(estado, detalhe) {
+  if (estado === "conectado") {
+    conectado = true; erroFatal = false;
+    $("reconectar").style.display = "none";
+    if (gotEvent)
+      status("✅ Conectado com a tela do jogo! Mexe o celular pra mover, " +
+        "toca no botão grande pra " + (jogo === "tenis" ? "sacar/bater." : "atirar."), "ok");
+    else
+      status("✅ Conectado com a tela do jogo! Agora toca em Ativar sensor.", "ok");
+  } else if (estado === "conectando") {
+    status("Conectando com a tela do jogo…");
+  } else if (estado === "aguardando-host") {
+    status("Procurando a tela do jogo (sala " + sala + ")… confere se o jogo " +
+      "está aberto na tela do QR/código. Tentando de novo…");
+  } else if (estado === "desconectado") {
+    conectado = false;
+    if (!erroFatal)
+      status("Conexão com a tela caiu. Tentando reconectar sozinho — " +
+        "mantém o jogo aberto na outra tela…", "erro");
+  } else if (estado === "erro") {
+    conectado = false;
+    mostrarErro((detalhe && detalhe.message) ||
+      "A conexão falhou. Confere a internet dos dois aparelhos e tenta de novo.");
+  }
+}
 
 if (!sala) {
   $("salaLabel").textContent = "SEM CÓDIGO NA URL";
@@ -109,41 +156,51 @@ if (!sala) {
   $("manual").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var code = $("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code) location.search = "?sala=" + encodeURIComponent(code);
+    if (code)
+      location.search = "?sala=" + encodeURIComponent(code) +
+        (jogo ? "&jogo=" + encodeURIComponent(jogo) : "");
   });
 } else {
   $("salaLabel").textContent = "SALA " + sala;
-  sender = new CameraCore.PhoneSender({
-    sala: sala,
-    throttleMs: 50,
-    transport: CameraCore.createFirebaseTransport({ databaseURL: DATABASE_URL })
-  });
+  loadPeerJS(0).then(function () {
+    transport = CameraCore.createPeerTransport({
+      role: "guest",
+      onStatus: onTransportStatus
+    });
+    sender = new CameraCore.PhoneSender({
+      sala: sala, throttleMs: 33, transport: transport
+    });
+    transport.connect(sala);   // conecta já, antes mesmo do sensor
+  }).catch(function (e) { mostrarErro(e.message); });
 }
 
 function ligarSensor() {
-  if (sensorOn || !sender) return;
+  if (sensorOn) return;
   sensorOn = true;
   window.addEventListener("deviceorientation", function (ev) {
     if (ev.alpha === null && ev.beta === null) return;
     if (!gotEvent) {
       gotEvent = true;
-      status("Sensor ligado! Aponta pro meio da TV, calibra o centro " +
-        "e joga: mexe o celular pra mirar, toca no botão pra atirar.");
       $("atirar").style.display = "block";
       $("calibrar").style.display = "block";
       $("ativar").style.display = "none";
+      if (conectado)
+        status("✅ Sensor ligado e conectado! Aponta pro meio da TV, toca em " +
+          "Calibrar centro e joga.", "ok");
+      else if (!erroFatal)
+        status("Sensor ligado! Conectando com a tela do jogo…");
     }
     $("leitura").textContent =
       "α " + Math.round(ev.alpha || 0) + "°  β " + Math.round(ev.beta || 0) +
       "°  γ " + Math.round(ev.gamma || 0) + "°";
-    enviar(sender.sendOrientation(
-      { alpha: ev.alpha, beta: ev.beta, gamma: ev.gamma }));
+    if (sender)
+      sender.sendOrientation({ alpha: ev.alpha, beta: ev.beta, gamma: ev.gamma });
   });
   setTimeout(function () {
     if (!gotEvent)
-      status("Nenhum dado do sensor chegou. Este aparelho/navegador pode " +
+      mostrarErro("Nenhum dado do sensor chegou. Este aparelho/navegador pode " +
         "não liberar o giroscópio pra página — tenta no Chrome/Safari " +
-        "atualizado, fora de navegador interno de aplicativo.", true);
+        "atualizado, fora de navegador interno de aplicativo.");
   }, 3500);
   if (navigator.wakeLock && navigator.wakeLock.request)
     navigator.wakeLock.request("screen").catch(function () {});
@@ -155,9 +212,9 @@ $("ativar").addEventListener("click", function () {
       typeof DeviceOrientationEvent.requestPermission === "function") {
     DeviceOrientationEvent.requestPermission().then(function (r) {
       if (r === "granted") ligarSensor();
-      else status("Permissão do sensor negada. Libera em Ajustes → Safari → " +
-        "Movimento e orientação, depois recarrega a página.", true);
-    }).catch(function (e) { mostrarErro(e); });
+      else mostrarErro("Permissão do sensor negada. Libera em Ajustes → Safari → " +
+        "Movimento e orientação, depois recarrega a página.");
+    }).catch(function (e) { mostrarErro(e && e.message || String(e)); });
   } else {
     ligarSensor();
   }
@@ -166,11 +223,12 @@ $("ativar").addEventListener("click", function () {
 $("atirar").addEventListener("pointerdown", function (ev) {
   ev.preventDefault();
   if (navigator.vibrate) navigator.vibrate(25);
-  enviar(sender.shoot());
+  if (sender) sender.shoot();
 });
 $("calibrar").addEventListener("click", function () {
-  enviar(sender.calibrate());
-  status("Centro calibrado onde você está apontando. Segura firme!");
+  if (sender) sender.calibrate();
+  if (conectado)
+    status("◎ Centro calibrado onde você está apontando. Segura firme!", "ok");
 });
 </script>
 </body>
