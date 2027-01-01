@@ -548,8 +548,9 @@ h1{letter-spacing:.01em;
       👤 <b>Personagem:</b> escolhe um dos <b>22 da Família Batistas</b> no menu — 7 rivais são sorteados dos outros 21 a cada corrida, com caricatura e nome flutuando no kart. Cada um tem seu carro: sedã esportivo, hatch, SUV, sedã clássico/antigo e o clássico arredondado.<br>
       🎁 <b>Caixas:</b> 🚀 turbo · 🥥 casca de coco teleguiada · 🍌 banana no chão.
       Quem tá atrás pega item melhor.<br>
-      🌀 <b>Drift:</b> vira forte numa curva e segura — a barrinha enche e
-      soltar dá mini-turbo. Grama freia, parede bate.<br>
+      🌀 <b>Drift:</b> segura o <b>freio</b> e vira forte numa curva — a
+      barrinha enche e soltar dá mini-turbo. Virar forte sozinho não
+      derrapa. Grama freia aos poucos, parede desliza.<br>
       ⌨️ <b>Sem câmera:</b> setas/WASD dirigem, espaço usa item, P pausa.</p>
     <div class="row">
       <button class="btn small" data-act="recalibHand">✋ Trocar mão principal</button>
@@ -794,7 +795,8 @@ function stepKart(st,r,dt,input){
   var maxSpeed=33*r.skill;
   if(r.turboT>0){maxSpeed=46; r.turboT-=dt;}
   r.offroad=Math.abs(r.lat)>ROAD_HALF;
-  if(r.offroad)maxSpeed=Math.min(maxSpeed,16);
+  /* grama: teto menor, mas a velocidade CAI suave (sem tranco seco) */
+  var roadCap=r.offroad?16:Infinity;
   if(st.rainT>0&&!r.isPlayer)maxSpeed*=0.94;
   var grip=st.rainT>0?0.72:1;
   if(r.slipT>0){grip*=0.45; r.slipT-=dt;}
@@ -825,22 +827,33 @@ function stepKart(st,r,dt,input){
     if(accel>0)r.speed+=accel*(r.turboT>0?26:15)*dt*(1-r.speed/(maxSpeed*1.25));
     else r.speed-=4.5*dt;
     if(brake>0)r.speed-=26*brake*dt;
+    if(r.speed>roadCap)r.speed=Math.max(roadCap,r.speed-14*dt);
     r.speed=clamp(r.speed,0,maxSpeed+(r.turboT>0?4:0));
     /* direção: lateral conforme velocidade; curva empurra pra fora.
        Na recuperação a autoridade do volante volta de 45% a 100%,
        então o carro obedece sem guinar de uma vez. */
-    var steer=clamp(input.steer,-1,1)*authority;
-    r.steerVis=lerp(r.steerVis,steer,Math.min(1,dt*8));
-    var latTarget=steer*Math.min(9.5,3.2+r.speed*0.30)*grip;
-    r.latVel=lerp(r.latVel,latTarget,Math.min(1,dt*(r.driftT>0?3.2:(recovering?9:6))*grip+dt*0.6));
-    r.latVel+=tp.curv*r.speed*r.speed*0.011*dt*10*(recovering?0.35:1);
-    /* drift: virar forte e rápido sustentado carrega mini-turbo
-       (não durante a recuperação da banana) */
-    if(!recovering&&Math.abs(steer)>0.62&&r.speed>19&&brake<0.4){
+    /* volante suave: o comando passa por filtro (toque binário, mão e
+       celular chegam progressivos) e perde um pouco de força em alta
+       velocidade, pra não guinar de uma vez */
+    var steerRaw=clamp(input.steer,-1,1)*authority;
+    var steerRate=Math.abs(steerRaw)>Math.abs(r.steerVis)?5.2:7.5;
+    r.steerVis=lerp(r.steerVis,steerRaw,Math.min(1,dt*steerRate));
+    var steer=r.steerVis/(1+r.speed*0.011);
+    var latTarget=steer*Math.min(7.4,2.4+r.speed*0.17)*grip;
+    r.latVel=lerp(r.latVel,latTarget,Math.min(1,dt*(r.driftT>0?3.4:(recovering?9:4.6))*grip+dt*0.5));
+    /* curva empurra pra fora de leve (antes jogava o carro pra lateral
+       mesmo sem virar); teto no deslize lateral */
+    r.latVel+=tp.curv*r.speed*r.speed*0.030*dt*(recovering?0.35:1);
+    r.latVel=clamp(r.latVel,-10.5,10.5);
+    /* drift SÓ intencional: freio segurado + virar forte em velocidade
+       (toque: botão vermelho; teclado: ↓; câmera: mão baixa;
+       celular: freio) — virar forte sozinho NÃO derrapa mais */
+    if(!recovering&&Math.abs(steer)>0.55&&r.speed>19&&brake>0.25){
       if(r.driftT===0){r.driftDir=steer>0?1:-1;
         st.events.push({type:'driftStart',who:r.idx});}
       r.driftT+=dt; r.driftCharge=Math.min(1,r.driftT/1.25);
-      r.latVel+=r.driftDir*6.5*dt;
+      r.latVel+=r.driftDir*4.2*dt;
+      r.speed=Math.max(0,r.speed-2.2*dt); /* drift segura um pouco */
     }else if(r.driftT>0){
       if(r.driftCharge>=0.55){r.turboT=Math.max(r.turboT,0.9+r.driftCharge*0.9);
         st.events.push({type:'driftTurbo',who:r.idx,charge:r.driftCharge});}
@@ -850,9 +863,10 @@ function stepKart(st,r,dt,input){
   r.lat+=r.latVel*dt;
   if(Math.abs(r.lat)>WALL){
     r.lat=clamp(r.lat,-WALL,WALL);
-    if(Math.abs(r.latVel)>4){r.speed*=0.72;
+    /* bate e DESLIZA ao longo da parede, alinhado — sem quicar torto */
+    if(Math.abs(r.latVel)>4.5){r.speed*=0.82;
       st.events.push({type:'wallHit',who:r.idx});}
-    r.latVel*=-0.35;
+    if(Math.sign(r.latVel)===Math.sign(r.lat))r.latVel=0;
   }
   var prevLap=Math.floor(Math.max(0,r.prog)/TRACK_LEN);
   r.prog+=r.speed*dt;
@@ -921,8 +935,9 @@ function step(st,dt,input,rng){
     var a=st.racers[i],b=st.racers[j];
     var dp=a.prog-b.prog, dl=a.lat-b.lat;
     if(Math.abs(dp)<3.4&&Math.abs(dl)<2.1){
-      var push=(dl>=0?1:-1)*(2.1-Math.abs(dl))*0.5;
-      a.lat+=push;b.lat-=push;
+      var push=(dl>=0?1:-1)*(2.1-Math.abs(dl))*0.32;
+      a.lat=clamp(a.lat+push,-WALL,WALL);b.lat=clamp(b.lat-push,-WALL,WALL);
+      a.latVel+=push*1.6;b.latVel-=push*1.6;
       var slower=a.speed<b.speed?a:b;
       slower.speed*=0.985;
     }
@@ -2221,7 +2236,7 @@ function flushPendingLive(){
    sem WebGL/Three, desenho 2D pseudo-3D com a mesma física. */
 let renderer=null,scene=null,camera3=null,kartMeshes=[],boxMeshes=[],hazardGroup=null,
   shellGroup=null,rainPoints=null,use3D=false,qualityTier=1,fpsEMA=60,lowFpsSince=0;
-let sunLight=null,sunSprite=null,cloudGroup=null,balloonGroup=null,camPos=null;
+let sunLight=null,sunSprite=null,cloudGroup=null,balloonGroup=null,camPos=null,camYaw=null;
 let crowdSets=[],flagMeshes=[],smokePool=[],sparkPool=[],skidPool=[];
 const TIERS=[{dpr:1,trees:.35},{dpr:1.5,trees:.65},{dpr:2,trees:1}];
 function textSprite(text,opts){
@@ -3230,7 +3245,7 @@ function buildRace3D(){
     g.userData={cube:cube,core:core,ring:ring};
     scene.add(g);boxMeshes.push(g);
   });
-  camPos=null;
+  camPos=null;camYaw=null;
 }
 function refreshKartTags(){
   if(!race||!use3D)return;
@@ -3432,7 +3447,15 @@ function render3D(dt,now){
     const tp=K.trackPoint(r.prog,r.lat);
     const spinA=r.spinAngle||0;
     m.position.set(tp.x,r.spinT>0?Math.abs(Math.sin(spinA))*.2*(r.spinT/(r.spinDur||1.35)):0,tp.z);
-    m.rotation.y=tp.heading+r.steerVis*.4+spinA;
+    /* frente do modelo = direção do MOVIMENTO: velocidade lateral
+       positiva (pra direita) gira o nariz pra direita, que no heading
+       é sinal MENOS (antes somava e o carro andava de lado, até 77°
+       fora da trajetória). Drift intencional aponta um pouco mais
+       pra dentro da curva, com teto — nunca atravessado. */
+    var velAng=Math.atan2(r.latVel,Math.max(r.speed,4));
+    var yawOff=clamp(-velAng*.88-r.steerVis*.05
+      -(r.driftT>0?r.driftDir*.30:0),-.52,.52);
+    m.rotation.y=tp.heading+yawOff+spinA;
     const u=m.userData;
     if(u.body){
       const accel=dt>0?(r.speed-(u.prevSpeed||0))/Math.max(dt,.001):0;
@@ -3445,8 +3468,8 @@ function render3D(dt,now){
         clamp(r.speed/33,0,1)*.045;
     }
     if(u.wheels)u.wheels.forEach(w=>w.rotation.x+=r.speed*dt*2.35);
-    if(u.frontSteer)u.frontSteer.forEach(w=>w.rotation.y=r.steerVis*.48);
-    if(u.steerWheel)u.steerWheel.rotation.z=-r.steerVis*1.5;
+    if(u.frontSteer)u.frontSteer.forEach(w=>w.rotation.y=-r.steerVis*.45);
+    if(u.steerWheel)u.steerWheel.rotation.z=r.steerVis*1.5;
     if(u.flames)u.flames.forEach((f,k)=>{
       f.visible=r.turboT>0;
       if(f.visible){const sc=.8+Math.random()*.75;
@@ -3459,7 +3482,7 @@ function render3D(dt,now){
         const wx=backX+tp.nx*side*.82,wz=backZ+tp.nz*side*.82;
         if(Math.random()<.82)spawnSmoke(wx,.32,wz,r.spinT>0,r.offroad);
         if(r.driftT>0){
-          spawnSkid(wx,wz,tp.heading+r.steerVis*.4);
+          spawnSkid(wx,wz,tp.heading-Math.atan2(r.latVel,Math.max(r.speed,4)));
           if(Math.random()<.55)spawnSpark(wx,.3,wz,
             r.driftCharge>=.85?0xff7a29:(r.driftCharge>=.55?0xffd94d:0x7ad7ff));
         }
@@ -3472,17 +3495,27 @@ function render3D(dt,now){
   syncHazardMeshes();
   animateScenery(now);
   if(dt>0)updatePools(dt);
-  /* câmera atrás com atraso suave, inclinação no drift e FOV de velocidade */
-  const back=K.trackPoint(p.prog-11.8,p.lat*.7);
-  const ahead=K.trackPoint(p.prog+17.5,p.lat*.92);
+  /* câmera ATRÁS do jogador, no rumo dele (heading + parte do ângulo
+     de velocidade), com atraso suave — não corta a curva pela pista
+     nem deixa o carro sair de lado do quadro. Retrato: mais longe e
+     mais alta, jogador no terço inferior, pista à frente visível. */
+  const pp0=K.trackPoint(p.prog,p.lat);
+  const wantYaw=pp0.heading-Math.atan2(p.latVel,Math.max(p.speed,4))*.35;
+  if(camYaw===null||dt===0)camYaw=wantYaw;
+  else{let dy=wantYaw-camYaw;
+    while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+    camYaw+=dy*Math.min(1,dt*3.4);}
+  const portrait=camera3.aspect<1;
+  const camDist=portrait?13.2:11.4, camH=portrait?6.4:5.3;
+  const fx=Math.sin(camYaw),fz=Math.cos(camYaw);
   shakeT=Math.max(0,shakeT-dt);
   const sh=shakeT>0?(Math.random()-.5)*shakeT*1.6:0;
-  const targetPos=new THREE.Vector3(back.x+sh,5.55+sh*.5,back.z);
+  const targetPos=new THREE.Vector3(pp0.x-fx*camDist+sh,camH+sh*.5,pp0.z-fz*camDist);
   if(!camPos||dt===0)camPos=targetPos.clone();
-  else camPos.lerp(targetPos,Math.min(1,dt*7.5));
+  else camPos.lerp(targetPos,Math.min(1,dt*6.5));
   camera3.position.copy(camPos);
-  camera3.lookAt(ahead.x,1.45,ahead.z);
-  camera3.rotation.z+= -p.steerVis*.045-(p.driftT>0?p.driftDir*.05:0);
+  camera3.lookAt(pp0.x+fx*10.5,1.35,pp0.z+fz*10.5);
+  camera3.rotation.z+= -p.steerVis*.03-(p.driftT>0?p.driftDir*.035:0);
   const targetFov=64+clamp(p.speed-24,0,22)*.55+(p.turboT>0?4:0);
   camera3.fov+=(targetFov-camera3.fov)*Math.min(1,dt*5+.08);
   camera3.updateProjectionMatrix();
@@ -3497,7 +3530,7 @@ function render3D(dt,now){
   if(rainPoints){
     rainPoints.visible=race.rainT>0;
     if(rainPoints.visible){
-      rainPoints.position.set(back.x,0,back.z);
+      rainPoints.position.set(pp0.x,0,pp0.z);
       const pos=rainPoints.geometry.attributes.position;
       for(let i=0;i<pos.count;i++){
         let y=pos.getY(i)-dt*26;if(y<0)y=32;pos.setY(i,y);}
@@ -3570,7 +3603,7 @@ function render2D(now){
     ctx.beginPath();ctx.ellipse(pr.x,baseY+2,w*.56,w*.09,0,0,7);ctx.fill();
     /* derrapagem 2D: gira com spinAngle e volta alinhado (tag não gira) */
     ctx.save();ctx.translate(pr.x,baseY-bodyH*.45);
-    ctx.rotate(r.steerVis*.30+(r.spinAngle||0));
+    ctx.rotate(clamp(Math.atan2(r.latVel,Math.max(r.speed,4)),-.45,.45)*.85+(r.driftT>0?r.driftDir*.22:0)+(r.spinAngle||0));
     ctx.translate(-pr.x,-(baseY-bodyH*.45));
     /* rodas */
     ctx.fillStyle="#1c2733";
