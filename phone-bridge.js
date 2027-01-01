@@ -1,5 +1,5 @@
 /* phone-bridge.js — celular como controle em qualquer jogo de câmera.
-   Config: window.RDM_PHONE={slug:'pato',nome:'Pato na Mira',modo:'aim'|'drag'|'keys'|'hold',acao:'ATIRAR'}
+   Config: window.RDM_PHONE={slug:'pato',nome:'Pato na Mira',modo:'aim'|'drag'|'keys'|'hold'|'swipe',acao:'ATIRAR'}
    Host mostra QR/código (PeerJS via camera-core), celular abre
    controle-celular.html?jogo=<slug>. Sensor giroscópio move ponteiro
    proporcional; sem sensor, modo dedo no celular manda o mesmo sinal.
@@ -76,6 +76,11 @@ function fire(type,x,y,buttons){
  try{t.dispatchEvent(new PointerEvent(type,o));}catch(e){}
  var mt={pointermove:"mousemove",pointerdown:"mousedown",pointerup:"mouseup"}[type];
  if(mt)t.dispatchEvent(new MouseEvent(mt,o));
+ /* overlay/topbar interceptando: jogos ouvem no canvas — entrega direto nele */
+ if(t.tagName!=="CANVAS"&&t.tagName!=="BUTTON"&&t.tagName!=="A"){
+  var cvs=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height;})[0];
+  if(cvs){try{cvs.dispatchEvent(new PointerEvent(type,o));}catch(e){}
+   if(mt)cvs.dispatchEvent(new MouseEvent(mt,o));}}
 }
 function key(code,downK){
  if(!!keysDown[code]===downK)return;keysDown[code]=downK;
@@ -93,13 +98,14 @@ function onState(st){
  if(!started)return;
  cursor.style.display="block";cursor.style.left=(px*innerWidth)+"px";cursor.style.top=(py*innerHeight)+"px";
  fire("pointermove",px*innerWidth,py*innerHeight,down?1:0);
+ if(CFG.modo==="swipe"&&!down){fire("pointerdown",px*innerWidth,py*innerHeight,1);down=true;}
  if(CFG.modo==="keys"){
   key("ArrowLeft",px<.38);key("ArrowRight",px>.62);
   key("ArrowUp",py<.34);key("ArrowDown",py>.72);
  }
  var pl=st.payload||{};
  if(typeof pl.shootUpSeq==="number"&&pl.shootUpSeq!==(onState._up||0)){
-  onState._up=pl.shootUpSeq;if(down){fire("pointerup",px*innerWidth,py*innerHeight,0);down=false;}
+  onState._up=pl.shootUpSeq;if(down&&CFG.modo!=="swipe"){fire("pointerup",px*innerWidth,py*innerHeight,0);down=false;}
   if(CFG.modo==="keys")key("Space",false);
  }
 }
@@ -110,13 +116,14 @@ function onShoot(){
   setTimeout(function(){fire("pointerup",px*innerWidth,py*innerHeight,0);
    var t=targetAt(px*innerWidth,py*innerHeight);if(t&&t.click)t.click();},70);return;}
  var x=px*innerWidth,y=py*innerHeight,f=.35+.65*force();
+ if(CFG.modo==="swipe"){if(!down){fire("pointerdown",x,y,1);down=true;}return;}
  if(CFG.modo==="keys"){key("Space",true);key("ArrowUp",true);
   setTimeout(function(){key("Space",false);},120);return;}
  if(CFG.modo==="drag"){ /* arrasto pra cima, força do balanço */
   fire("pointerdown",x,y,1);var steps=6,len=(.18+.5*f)*innerHeight;
   for(var i=1;i<=steps;i++)(function(i){setTimeout(function(){
-   fire("pointermove",x+(vx*30*i/steps),y-len*i/steps,1);
-   if(i===steps)fire("pointerup",x+vx*30,y-len,0);},i*28);})(i);return;}
+   fire("pointermove",Math.max(0,Math.min(innerWidth,x+(vx*30*i/steps))),Math.max(0,y-len*i/steps),1);
+   if(i===steps)fire("pointerup",Math.max(0,Math.min(innerWidth,x+vx*30)),Math.max(0,y-len),0);},i*28);})(i);return;}
  /* aim/hold: aperta onde aponta; hold solta no shootUp do celular */
  fire("pointerdown",x,y,1);down=true;
  if(CFG.modo!=="hold")setTimeout(function(){if(down){fire("pointerup",x,y,0);down=false;}},90);
@@ -129,7 +136,7 @@ function clickBest(){
   .filter(function(b){return !b.closest("#rdmPhoneLobby")&&b.id!=="rdmPhoneBtn";});
  var txt=function(b){return (b.textContent||"").replace(/\s+/g," ").trim();};
  var bad=/câmera|camera|celular|painel|host|voltar|ajuda|ranking|como jogar|lente|frontal|traseira|som|tela cheia/i;
- var prefs=[/sem câmera|sem camera|teste sem|testar sem/i,
+ var prefs=[/sem câmera|sem camera|teste sem|testar sem|modo teste/i,
             /tô pronto|to pronto|começar|comecar|iniciar|jogar|start|pronto/i,
             /continuar|ok|entendi/i];
  for(var p=0;p<prefs.length;p++)for(var i=0;i<btns.length;i++){
@@ -139,7 +146,15 @@ function clickBest(){
 $("rdmPhoneStart").addEventListener("click",function(){
  lobby.classList.remove("on");started=true;cursor.style.display="block";
  var n=0;(function step(){if(n++>=7)return;var t=clickBest();
-  if(t)setTimeout(step,750);})();});
+  if(t){setTimeout(step,750);return;}
+  /* menu desenhado no canvas (Ninja/Bateria/Quebra/Surf): cliques
+     nas posições do modo sem câmera + modo de jogo, por orientação */
+  var seq=(innerWidth>innerHeight?CFG.canvasStartLand:CFG.canvasStartPort)||CFG.canvasStart||[];
+  seq.forEach(function(pt,i){setTimeout(function(){
+   var x=pt[0]*innerWidth,y=pt[1]*innerHeight;
+   fire("pointerdown",x,y,1);
+   setTimeout(function(){fire("pointerup",x,y,0);},80);},i*900);});
+ })();});
 $("rdmPhoneCalib").addEventListener("click",function(){if(ctl){ctl.calibrate();status("◎ Centro recalibrado: próximo movimento vira o meio da tela.","ok");}});
 $("rdmPhoneRetry").addEventListener("click",openLobby);
 $("rdmPhoneBack").addEventListener("click",function(){lobby.classList.remove("on");stop();started=false;cursor.style.display="none";});
