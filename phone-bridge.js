@@ -15,7 +15,7 @@ var CDNS=["https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
 var ctl=null,transport=null,connected=false,started=false;
 var px=.5,py=.5,vx=0,vy=0,lastT=0,down=false,keysDown={};
 function el(tag,css,html){var e=document.createElement(tag);if(css)e.style.cssText=css;if(html!=null)e.innerHTML=html;return e;}
-var css="#rdmPhoneBtn{font:inherit;font-weight:900;border:0;cursor:pointer;border-radius:999px;padding:12px 20px;background:linear-gradient(180deg,#38bdf8,#2563eb);color:#fff;box-shadow:0 4px 0 #1e3a8a;margin:6px}#rdmPhoneBtn:active{transform:translateY(3px)}"+
+var css="#rdmPhoneBtn{position:fixed;left:8px;bottom:8px;z-index:99970;font:inherit;font-size:12px;font-weight:900;border:0;cursor:pointer;border-radius:999px;padding:6px 10px;background:rgba(37,99,235,.88);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.92;transition:opacity .3s,transform .3s}#rdmPhoneBtn.oculto{opacity:0;pointer-events:none;transform:translateY(8px)}#rdmPhoneBtn:active{transform:translateY(3px)}"+
 "#rdmPhoneLobby{position:fixed;inset:0;z-index:99990;display:none;place-items:center;background:rgba(4,12,24,.72);backdrop-filter:blur(3px);font-family:system-ui,sans-serif}"+
 "#rdmPhoneLobby.on{display:grid}#rdmPhoneCard{background:#0f2038;color:#eef6ff;border:2px solid #38bdf8;border-radius:24px;padding:20px;max-width:min(92vw,430px);max-height:94vh;overflow:auto;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5)}"+
 "#rdmPhoneCard h2{margin:0 0 8px;font-size:24px}#rdmPhoneCard p{line-height:1.45;color:#bcd6ee;margin:8px 0}"+
@@ -144,7 +144,7 @@ function clickBest(){
  return null;
 }
 $("rdmPhoneStart").addEventListener("click",function(){
- lobby.classList.remove("on");started=true;cursor.style.display="block";
+ lobby.classList.remove("on");started=true;cursor.style.display="block";hideBtn();
  var n=0;(function step(){if(n++>=7)return;var t=clickBest();
   if(t){setTimeout(step,750);return;}
   /* menu desenhado no canvas (Ninja/Bateria/Quebra/Surf): cliques
@@ -157,16 +157,26 @@ $("rdmPhoneStart").addEventListener("click",function(){
  })();});
 $("rdmPhoneCalib").addEventListener("click",function(){if(ctl){ctl.calibrate();status("◎ Centro recalibrado: próximo movimento vira o meio da tela.","ok");}});
 $("rdmPhoneRetry").addEventListener("click",openLobby);
-$("rdmPhoneBack").addEventListener("click",function(){lobby.classList.remove("on");stop();started=false;cursor.style.display="none";});
+$("rdmPhoneBack").addEventListener("click",function(){lobby.classList.remove("on");stop();started=false;cursor.style.display="none";showBtn();});
 /* botão de entrada junto do LIGAR CÂMERA (ou flutuante) */
+var btnOculto=false,btnTimer=null;
+function hideBtn(){btnOculto=true;var b=$("rdmPhoneBtn");if(b)b.classList.add("oculto");}
+function showBtn(){btnOculto=false;var b=$("rdmPhoneBtn");if(b)b.classList.remove("oculto");}
 function mount(){
  if($("rdmPhoneBtn"))return;
- var b=el("button",null,"📱 JOGAR COM CELULAR");b.id="rdmPhoneBtn";b.type="button";
+ var b=el("button",null,"📱 Celular");b.id="rdmPhoneBtn";b.type="button";
+ b.title="Jogar com celular como controle";
  b.addEventListener("click",openLobby);
- var cam=[].slice.call(document.querySelectorAll("button")).filter(function(x){
-  return /LIGAR CÂMERA|Ligar câmera/i.test(x.textContent||"")&&visible(x);})[0];
- if(cam&&cam.parentNode)cam.parentNode.insertBefore(b,cam.nextSibling);
- else{b.style.cssText+="position:fixed;left:10px;bottom:10px;z-index:99970";document.body.appendChild(b);}
+ document.body.appendChild(b);
+ /* some durante o jogo: começou (celular, câmera, teste, jogar) esconde;
+    encostar o mouse/dedo no cantinho inferior esquerdo traz de volta */
+ document.addEventListener("click",function(e){
+  var t=e.target.closest?e.target.closest("button"):null;
+  if(t&&t.id!=="rdmPhoneBtn"&&/começar|comecar|iniciar|jogar|modo teste|ligar câmera|ligar camera|continuar|tô pronto|to pronto/i.test(t.textContent||""))
+   setTimeout(hideBtn,350);},true);
+ document.addEventListener("pointermove",function(e){
+  if(btnOculto&&e.clientX<64&&e.clientY>innerHeight-64){showBtn();
+   clearTimeout(btnTimer);btnTimer=setTimeout(function(){if(started)hideBtn();},4000);}},true);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
 setTimeout(mount,1200);
