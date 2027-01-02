@@ -236,6 +236,7 @@ body[data-screen="game"] .tbtn{min-width:30px;height:30px;font-size:11px;opacity
   #scr-menu .sub.foot{font-size:12.5px!important;padding:2px 12px}
 }
 </style>
+<!-- lote1-bonecos-tv-v1 -->
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -1275,7 +1276,7 @@ function initThree(){
   _v1=new THREE.Vector3();_v2=new THREE.Vector3();_v3=new THREE.Vector3();
   _q1=new THREE.Quaternion();_e1=new THREE.Euler();_m1=new THREE.Matrix4();
   _s1=new THREE.Vector3();_c1=new THREE.Color();
-  renderer=new THREE.WebGLRenderer({canvas:glCanvas,antialias:true,
+  renderer=new THREE.WebGLRenderer({canvas:glCanvas,antialias:!PERF.weak,
     powerPreference:"high-performance"});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1374,16 +1375,23 @@ function initThree(){
   applyQuality3D(quality.level);
   resize3D();
 }
+let qualityLevel=1,crowdFrame=0;
 function applyQuality3D(level){
   if(!renderer)return;
+  qualityLevel=level;
   const dpr=window.devicePixelRatio||1;
-  renderer.setPixelRatio(level===2?Math.min(dpr,2):level===1?Math.min(dpr,1.5):1);
-  renderer.shadowMap.enabled=level>0;
-  if(sunLight)sunLight.castShadow=level>0;
+  /* DPR teto: TV 1.25 sempre; sem traverse/needsUpdate (recompilar
+     shader trava o tracker) e sem desligar sombra — só encolhe o mapa */
+  renderer.setPixelRatio(Math.min(dpr,PERF.tv?1.25:[1,1.25,1.5][level]));
+  if(sunLight){const sz=[512,1024,2048][level];
+    if(sunLight.shadow.mapSize.x!==sz){
+      sunLight.shadow.mapSize.set(sz,sz);
+      if(sunLight.shadow.map){sunLight.shadow.map.dispose();
+        sunLight.shadow.map=null;}}}
   if(detailGroup)detailGroup.visible=level>0;
-  scene.traverse(o=>{if(o.material){
-    const mats=Array.isArray(o.material)?o.material:[o.material];
-    mats.forEach(m=>m.needsUpdate=true);}});
+  if(crowdSys){const frac=[.45,.75,1][level];
+    Object.values(crowdSys.parts).forEach(m=>{
+      m.count=Math.max(1,Math.floor(crowdSys.people.length*frac));});}
   resize3D();
 }
 function resize3D(){
@@ -1561,20 +1569,22 @@ function buildCrowd(hole,R){
     im.castShadow=!!shadow;im.frustumCulled=false;
     holeGroup.add(im);return im;};
   const parts={
-    legs:mk(new THREE.CylinderGeometry(.27,.35,.82,9),stdMat(0xffffff,.95),true),
-    body:mk(new THREE.CapsuleGeometry(.35,.5,4,12),stdMat(0xffffff,.9),true),
-    head:mk(new THREE.SphereGeometry(.27,14,12),stdMat(0xffffff,.75),true),
-    cap:mk(new THREE.SphereGeometry(.295,14,8,0,Math.PI*2,0,Math.PI*.52),
+    legs:mk(new THREE.CylinderGeometry(.19,.25,.84,9),stdMat(0xffffff,.95),true),
+    body:mk(new THREE.CapsuleGeometry(.26,.48,4,12),stdMat(0xffffff,.9),true),
+    head:mk(new THREE.SphereGeometry(.20,14,12),stdMat(0xffffff,.75),true),
+    cap:mk(new THREE.SphereGeometry(.218,14,8,0,Math.PI*2,0,Math.PI*.52),
       stdMat(0xffffff,.85),false),
-    brim:mk(new THREE.CylinderGeometry(.3,.32,.045,12),stdMat(0xffffff,.85),false),
-    armL:mk(new THREE.CapsuleGeometry(.085,.5,3,8).translate(0,-.33,0),
+    brim:mk(new THREE.CylinderGeometry(.22,.24,.04,12),stdMat(0xffffff,.85),false),
+    armL:mk(new THREE.CapsuleGeometry(.068,.5,3,8).translate(0,-.33,0),
       stdMat(0xffffff,.9),false),
-    armR:mk(new THREE.CapsuleGeometry(.085,.5,3,8).translate(0,-.33,0),
+    armR:mk(new THREE.CapsuleGeometry(.068,.5,3,8).translate(0,-.33,0),
       stdMat(0xffffff,.9),false),
     blob:mk(new THREE.CircleGeometry(.5,14),
       new THREE.MeshBasicMaterial({color:0x14351a,transparent:true,opacity:.3,
         depthWrite:false}),false)
   };
+  Object.values(parts).forEach(m=>{ /* já nasce enxuta no nível leve */
+    m.count=Math.max(1,Math.floor(n*[.45,.75,1][qualityLevel]));});
   people.forEach((p,i)=>{
     parts.legs.setColorAt(i,_c1.setHex(p.pants));
     parts.body.setColorAt(i,_c1.setHex(p.shirt));
@@ -1590,6 +1600,7 @@ function buildCrowd(hole,R){
 }
 function updateCrowd(now,excite){
   if(!crowdSys)return;
+  if(qualityLevel===0&&(crowdFrame++%2))return; /* leve: 30Hz na torcida */
   const t=now/1000,{people,parts}=crowdSys;
   for(let i=0;i<people.length;i++){
     const p=people[i],s=p.s;
@@ -1604,20 +1615,20 @@ function updateCrowd(now,excite){
       _s1.setScalar(s*(sc||1));
       _m1.compose(_v1,_q1,_s1);
       mesh.setMatrixAt(i,_m1);};
-    put(parts.legs,0,.41,0,0,0,sway*.4);
-    put(parts.body,0,1.08,0,excite*.1,0,sway);
-    put(parts.head,0,1.72,0,Math.sin(t*1.3+p.ph)*.07-excite*.12,0,sway*.7);
-    put(parts.cap,0,1.76,0,0,0,sway*.7);
-    put(parts.brim,0,1.78,-.2,0,0,0);
+    put(parts.legs,0,.42,0,0,0,sway*.4);
+    put(parts.body,0,1.10,0,excite*.1,0,sway);
+    put(parts.head,0,1.66,0,Math.sin(t*1.3+p.ph)*.07-excite*.12,0,sway*.7);
+    put(parts.cap,0,1.70,0,0,0,sway*.7);
+    put(parts.brim,0,1.72,-.17,0,0,0);
     /* braços: repouso balançando; festa = pra cima acenando */
     const up=excite>.45||p.armSeed<excite-.25;
     const wave=Math.sin(t*(up?7:2)+p.ph)*(.25+excite*.5);
     if(up){
-      put(parts.armL,-.42,1.38,0,Math.PI+wave*.5,0,.5+wave*.3);
-      put(parts.armR,.42,1.38,0,Math.PI-wave*.5,0,-.5+wave*.3);
+      put(parts.armL,-.33,1.40,0,Math.PI+wave*.5,0,.5+wave*.3);
+      put(parts.armR,.33,1.40,0,Math.PI-wave*.5,0,-.5+wave*.3);
     }else{
-      put(parts.armL,-.42,1.38,0,wave*.35,0,.22);
-      put(parts.armR,.42,1.38,0,-wave*.35,0,-.22);
+      put(parts.armL,-.33,1.40,0,wave*.35,0,.22);
+      put(parts.armR,.33,1.40,0,-wave*.35,0,-.22);
     }
     _v1.set(p.x,p.y+.05,p.z);
     _e1.set(-Math.PI/2,0,0);_q1.setFromEuler(_e1);_s1.setScalar(s);
@@ -1628,68 +1639,88 @@ function updateCrowd(now,excite){
 
 /* ---------- golfista procedural ---------- */
 function buildGolfer(){
+  /* Golfista refeito (lote1): atleta estilizado proporcional, calça
+     inteira, manga+antebraço, as DUAS mãos empilhadas na empunhadura
+     do taco. Âncoras (hips/torso/swingG/grip/headPos) preservadas:
+     é nelas que o contato taco-bola foi calibrado. */
   const skin=stdMat(0xd99e6a,.7),shirt=stdMat(0x2478d8,.85),
     pants=stdMat(0xf2ede0,.9),capM=stdMat(0xffffff,.85),
-    shoeM=stdMat(0xffffff,.6),dark=stdMat(0x22303c,.6);
+    shoeM=stdMat(0xffffff,.6),dark=stdMat(0x22303c,.6),
+    gloveM=stdMat(0xffffff,.75);
   golferMats={shirt,cap:capM};
   const root=new THREE.Group();
   const hips=new THREE.Group();hips.position.y=.98;root.add(hips);
-  const pelvis=ball3(.34,pants,0,.02,0);pelvis.scale.set(1.05,.78,.85);
+  const pelvis=ball3(.27,pants,0,.02,0);pelvis.scale.set(1.02,.78,.84);
   hips.add(pelvis);
-  const belt=box(.62,.13,.46,dark,0,.16,0);hips.add(belt);
-  /* pernas com joelho e tênis */
+  const belt=box(.5,.11,.38,dark,0,.15,0);hips.add(belt);
+  const buckle=box(.13,.08,.03,stdMat(0xc9a24d,.35),0,.15,-.2);hips.add(buckle);
+  /* pernas de calça com joelho, barra e tênis de golfe */
   function leg(side){
-    const hip=new THREE.Group();hip.position.set(.2*side,-.05,0);hips.add(hip);
-    hip.add(limb(new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.46,.02),.145,pants));
+    const hip=new THREE.Group();hip.position.set(.17*side,-.04,0);hips.add(hip);
+    hip.add(limb(new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.46,.02),.125,pants));
     const knee=new THREE.Group();knee.position.set(0,-.46,.02);hip.add(knee);
-    knee.add(limb(new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.44,0),.115,skin));
-    const sock=ball3(.12,shoeM,0,-.4,0);knee.add(sock);
-    const shoe=box(.21,.13,.42,shoeM,0,-.5,-.08);knee.add(shoe);
-    const stripe=box(.22,.05,.43,shirt,0,-.545,-.08);knee.add(stripe);
+    knee.add(limb(new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.42,0),.098,pants));
+    const cuff=ball3(.105,pants,0,-.40,0);cuff.scale.set(1,.7,1);knee.add(cuff);
+    const shoe=box(.18,.11,.40,shoeM,0,-.485,-.07);knee.add(shoe);
+    const toe=ball3(.09,shoeM,0,-.50,-.26);toe.scale.set(1,.62,1);knee.add(toe);
+    const stripe=box(.19,.045,.41,shirt,0,-.525,-.07);knee.add(stripe);
     return{hip,knee};}
   const legL=leg(-1),legR=leg(1);
-  /* tronco */
+  /* tronco afunilado + gola + número nas costas */
   const torso=new THREE.Group();torso.position.y=.14;hips.add(torso);
-  const chest=new THREE.Mesh(new THREE.CapsuleGeometry(.37,.52,6,14),shirt);
-  chest.position.y=.42;chest.scale.set(1.08,1,.82);chest.castShadow=true;
+  const chest=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.42,6,14),shirt);
+  chest.position.y=.38;chest.scale.set(1.06,1,.8);chest.castShadow=true;
   torso.add(chest);
-  const collar=ball3(.2,capM,0,.82,-.02);collar.scale.set(1,.55,1);torso.add(collar);
-  const backNum=box(.46,.12,.03,capM,0,.62,.3);torso.add(backNum);
-  /* cabeça com boné e óculos */
-  const headG=new THREE.Group();headG.position.set(0,.98,0);torso.add(headG);
-  headG.add(ball3(.3,skin,0,.12,0));
-  headG.add(ball3(.07,skin,-.3,.1,0));headG.add(ball3(.07,skin,.3,.1,0));
-  const nose=ball3(.06,skin,0,.08,-.29);headG.add(nose);
-  const shades=box(.44,.13,.06,dark,0,.18,-.27);headG.add(shades);
+  const belly=ball3(.25,shirt,0,.10,0);belly.scale.set(1.02,.85,.8);torso.add(belly);
+  const collar=ball3(.16,capM,0,.70,-.02);collar.scale.set(1,.55,1);torso.add(collar);
+  const backNum=box(.38,.11,.03,capM,0,.55,.235);torso.add(backNum);
+  /* cabeça proporcional com boné, óculos e cabelo atrás */
+  const headG=new THREE.Group();headG.position.set(0,.80,0);torso.add(headG);
+  headG.add(limb(new THREE.Vector3(0,-.16,0),new THREE.Vector3(0,.02,0),.085,skin));
+  const skull=ball3(.21,skin,0,.13,0);skull.scale.set(.94,1.05,.98);headG.add(skull);
+  headG.add(ball3(.055,skin,-.20,.11,0));headG.add(ball3(.055,skin,.20,.11,0));
+  const nose=ball3(.05,skin,0,.09,-.20);headG.add(nose);
+  const shades=box(.34,.10,.05,dark,0,.19,-.185);headG.add(shades);
+  const hair=ball3(.205,stdMat(0x3a2415,.95),0,.17,.055);
+  hair.scale.set(.96,.85,.85);headG.add(hair);
   const capTop=new THREE.Mesh(
-    new THREE.SphereGeometry(.325,18,10,0,Math.PI*2,0,Math.PI*.55),capM);
-  capTop.position.y=.17;capTop.castShadow=true;headG.add(capTop);
-  const brim=box(.42,.045,.34,shirt,0,.24,-.4);headG.add(brim);
-  const hair=ball3(.29,stdMat(0x3a2415,.95),0,.16,.1);
-  hair.scale.set(1,.82,.8);headG.add(hair);
-  /* braços + taco num grupo de swing (ombros) */
+    new THREE.SphereGeometry(.225,18,10,0,Math.PI*2,0,Math.PI*.52),capM);
+  capTop.position.y=.185;capTop.castShadow=true;headG.add(capTop);
+  const brim=ball3(.21,shirt,0,.235,-.24);brim.scale.set(1.05,.16,1.15);
+  headG.add(brim);
+  /* braços + taco no grupo de swing: mãos empilhadas NO cabo.
+     Eixo do taco grip->headPos; mãos em -0.02 e +0.11 ao longo dele. */
   const swingG=new THREE.Group();swingG.position.set(0,.68,-.04);torso.add(swingG);
   const grip=new THREE.Vector3(.3,-.5,-.46);
+  const headPos=new THREE.Vector3(.58,-1.02,-.3);
+  const clubAxis=new THREE.Vector3().subVectors(headPos,grip).normalize();
+  const handAt=d=>grip.clone().addScaledVector(clubAxis,d);
   [-1,1].forEach(side=>{
-    const sh=new THREE.Vector3(.44*side,.02,0);
-    const el=new THREE.Vector3(.5*side,-.34,-.26);
-    swingG.add(ball3(.17,shirt,sh.x,sh.y,sh.z));
-    swingG.add(limb(sh,el,.125,shirt));
-    swingG.add(limb(el,new THREE.Vector3(grip.x+.05*side,grip.y+.05*side,grip.z),
-      .1,skin));
-    swingG.add(ball3(.11,skin,grip.x+.05*side,grip.y+.05*side,grip.z));
+    const sh=new THREE.Vector3(.33*side,.03,0);
+    const el=new THREE.Vector3(.40*side,-.30,-.24);
+    const hand=handAt(side<0?.11:-.03); /* esquerda por cima, direita embaixo */
+    const mid=new THREE.Vector3().lerpVectors(sh,el,.55);
+    swingG.add(ball3(.135,shirt,sh.x,sh.y,sh.z));
+    swingG.add(limb(sh,mid,.105,shirt));       /* manga */
+    swingG.add(limb(mid,el,.088,skin));
+    swingG.add(limb(el,hand,.074,skin));       /* antebraço até o cabo */
+    const palm=ball3(.088,side<0?gloveM:skin,hand.x,hand.y,hand.z);
+    palm.scale.set(1,.85,1);swingG.add(palm);  /* mão fechada no cabo */
   });
   const clubG=new THREE.Group();clubG.position.copy(grip);swingG.add(clubG);
   const shaftMat=new THREE.MeshStandardMaterial({color:0xd7dee6,
     roughness:.28,metalness:.75});
-  const headPos=new THREE.Vector3(.58,-1.02,-.3);
-  clubG.add(limb(new THREE.Vector3(0,.12,.03),headPos,.032,shaftMat));
-  const gripMesh=limb(new THREE.Vector3(-.02,.3,.06),
-    new THREE.Vector3(.03,-.08,-.02),.05,dark);clubG.add(gripMesh);
-  const clubHead=box(.34,.2,.24,stdMat(0x37474f,.35),headPos.x,headPos.y,headPos.z);
-  clubHead.rotation.y=.5;clubG.add(clubHead);
-  const clubFace=box(.3,.16,.03,stdMat(0xffd94d,.4),
-    headPos.x-.05,headPos.y,headPos.z-.13);clubG.add(clubFace);
+  const shaftTop=clubAxis.clone().multiplyScalar(-.20);
+  clubG.add(limb(shaftTop,headPos.clone().sub(grip),.028,shaftMat));
+  /* empunhadura enrolada ao longo do eixo, sob as duas mãos */
+  clubG.add(limb(clubAxis.clone().multiplyScalar(-.17),
+    clubAxis.clone().multiplyScalar(.17),.042,dark));
+  const clubHeadG=new THREE.Group();
+  clubHeadG.position.copy(headPos).sub(grip);clubG.add(clubHeadG);
+  const clubHead=ball3(.17,stdMat(0x37474f,.35),0,0,0);
+  clubHead.scale.set(1.25,.72,.95);clubHeadG.add(clubHead);
+  const clubFace=box(.30,.15,.035,stdMat(0xffd94d,.4),-.04,0,-.145);
+  clubHeadG.add(clubFace);
   clubMesh=clubG;
   /* bolsa de tacos ao lado */
   const bag=new THREE.Group();bag.position.set(-1.15,0,.55);bag.rotation.z=.16;
@@ -1705,8 +1736,14 @@ function buildGolfer(){
       new THREE.Vector3(Math.cos(a)*.24,1.62,Math.sin(a)*.24),.025,shaftMat));
     bag.add(ball3(.075,dark,Math.cos(a)*.25,1.66,Math.sin(a)*.25));}
   root.add(bag);
-  root.traverse(o=>{if(o.isMesh)o.castShadow=true;});
-  return{root,hips,torso,headG,swingG,legL,legR,bag};
+  /* sombra de contato própria (vale mesmo com shadow map leve) */
+  const blob=new THREE.Mesh(new THREE.CircleGeometry(.55,20),
+    new THREE.MeshBasicMaterial({color:0x14351a,transparent:true,
+      opacity:.32,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2;blob.position.y=.04;blob.scale.set(1.15,.8,1);
+  root.add(blob);
+  root.traverse(o=>{if(o.isMesh&&o!==blob)o.castShadow=true;});
+  return{root,hips,torso,headG,swingG,legL,legR,bag,clubHeadG};
 }
 function poseGolfer(dt,now){
   if(!golfer)return;
@@ -1727,34 +1764,36 @@ function poseGolfer(dt,now){
   const groundY=terrainH(hole,ax,az);
   const putter=G.club==="putter";
   const amp=putter?.34:1;
-  let swingX=-.14+Math.sin(t*2.1)*.045, swingZ=.1, twist=.06,
-    bend=putter?.5:.34, hipY=.98+Math.sin(t*1.8)*.012, headYaw=0,headPitch=.32,
+  let swingX=(putter?-.06:-.10)+Math.sin(t*2.1)*.03, swingZ=.05, twist=.06,
+    bend=putter?.42:.32, hipY=.98+Math.sin(t*1.8)*.012, headYaw=0,headPitch=.32,
     jump=0,extraYaw=0;
   if(G.phase==="aim"){
     headYaw=Math.sin(t*.55)*.55; /* olha o buraco, volta pra bola */
     headPitch=.3+Math.cos(t*.55)*.22;
   }else if(G.phase==="charge"){
     const c=G.charge,e=c*c*(3-2*c);
-    swingX=(-.14-1.25*e)*amp-(putter?.1:0);
-    swingZ=.1+.62*e*amp; twist=.06+.62*e*amp;
-    bend=(putter?.5:.34)+.1*e; hipY-=.07*e;
+    swingX=((putter?-.06:-.10)-1.25*e)*amp;
+    swingZ=.05+.62*e*amp; twist=.06+.62*e*amp;
+    bend=(putter?.42:.32)+.1*e; hipY-=.07*e;
     headYaw=.18*e;headPitch=.42;
     if(G.charge>.93){ /* força demais: treme */
       swingX+=Math.sin(now/28)*.02;swingZ+=Math.cos(now/24)*.02;}
   }else if(G.phase==="fly"){
     vis.swingT+=dt;
     const from=vis.swingFrom,e0=from*from*(3-2*from);
-    if(vis.swingT<.16){ /* descida relâmpago até o contato */
+    if(vis.swingT<.16){ /* descida até o CONTATO: cabeça do taco na bola
+        (swingX 0, swingZ .10, twist 0, bend .35 = ponto calibrado) */
       const k=vis.swingT/.16,e=k*k;
-      swingX=((- .14-1.25*e0)*amp)*(1-e)+(.22*amp)*e;
-      swingZ=(.1+.62*e0*amp)*(1-e)+(-.12*amp)*e;
-      twist=(.06+.62*e0*amp)*(1-e)+(-.3*amp)*e;
-    }else{ /* follow-through e segura olhando a bola */
+      swingX=(((putter?-.06:-.10)-1.25*e0)*amp)*(1-e);
+      swingZ=(.05+.62*e0*amp)*(1-e)+(.10)*e;
+      twist=(.06+.62*e0*amp)*(1-e);
+      bend=((putter?.42:.32)+.1*e0)*(1-e)+.35*e;
+    }else{ /* follow-through a partir do contato */
       const k=Math.min(1,(vis.swingT-.16)/.5),e=1-Math.pow(1-k,3);
-      swingX=.22*amp+(1.05*amp-.22*amp)*e;
-      swingZ=-.12*amp+(-.72*amp+.12*amp)*e;
-      twist=-.3*amp+(-.78*amp+.3*amp)*e;
-      bend=(putter?.5:.34)*(1-.55*e);hipY+=.03*e;
+      swingX=(1.05*amp)*e;
+      swingZ=.10+(-.72*amp-.10)*e;
+      twist=(-.78*amp)*e;
+      bend=.35*(1-.55*e);hipY+=.03*e;
     }
     headPitch=.12;headYaw=clamp(Math.atan2(b.x-ax,-(b.z-az))-vis.anchorAng,-.8,.8)*.7;
   }else if(G.phase==="holeEnd"){
@@ -1784,6 +1823,8 @@ function poseGolfer(dt,now){
   if(G.phase==="fly"&&vis.swingT>.3){ /* calcanhar sobe no follow */
     g.legR.hip.rotation.x=-.35*amp;g.legR.knee.rotation.x=.55*amp;}
   g.bag.visible=G.phase==="aim"||G.phase==="charge"||screen==="menu";
+  if(g.clubHeadG){const ps=putter?.62:1;
+    g.clubHeadG.scale.set(ps,putter?.45:1,ps);}
   /* cor da camisa por jogador */
   if(vis.turnShown!==G.turn&&golferMats){
     vis.turnShown=G.turn;
@@ -1840,6 +1881,7 @@ function buildFx(){
 }
 function burst(x,y,z,hex,count,speed,up,life){
   if(!partSys)return;
+  count=Math.max(2,Math.round(count*[.4,.7,1][qualityLevel]));
   _c1.setHex(hex);
   for(let i=0;i<count;i++){
     const j=partSys.head;partSys.head=(partSys.head+1)%partSys.n;
@@ -3204,9 +3246,16 @@ function loadThree(i){
   document.head.appendChild(sc);
 }
 /* qualidade automática: fps baixo -> pixelRatio/sombra menores */
-const quality={level:2,fpsEMA:60,cool:0}; /* 2 alto,1 médio,0 leve */
-function qualityTick(dt){
-  if(dt>0)quality.fpsEMA=quality.fpsEMA*.95+(1/Math.max(dt,.001))*.05;
+/* TV/fraco detectado pelo UA e pelo hardware: começa leve e só
+   sobe se o FPS real aguentar. PERF é lido no init3D (depois daqui). */
+const PERF=(()=>{const ua=navigator.userAgent||"";
+  const tv=/smarttv|tizen|webos|android tv|googletv|hbbtv|netcast|viera|bravia/i.test(ua);
+  const weak=tv||(navigator.hardwareConcurrency||8)<=4||
+    (navigator.deviceMemory||8)<=4;
+  return{tv,weak};})();
+const quality={level:PERF.weak?0:1,fpsEMA:60,cool:3};
+function qualityTick(dt){ /* dt REAL, sem o clamp do gameplay */
+  if(dt>0&&dt<.5)quality.fpsEMA=quality.fpsEMA*.92+(1/dt)*.08;
   quality.cool-=dt;
   if(quality.cool>0)return;
   if(quality.fpsEMA<38&&quality.level>0){
@@ -3218,14 +3267,16 @@ function qualityTick(dt){
 /* ================= loop ================= */
 let lastT=performance.now();
 function loop(now){
-  const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
+  const rawDt=(now-lastT)/1000;
+  const dt=clamp(rawDt,0,.05);lastT=now;
+  if(document.hidden){requestAnimationFrame(loop);return;}
   MainLock.prompt((camOn&&!testMode&&!phoneMode&&screen!=="count")
     ?MainLock.statusText(0,[0],now,[""],screen==="game"?900:700)
     :null);
   menuTick(now);pauseGestureTick(now);
   if(screen==="game")GAME.step(dt,now);
   GAME.render(dt,now);
-  if(screen==="game")qualityTick(dt);
+  if(screen==="game")qualityTick(rawDt);
   requestAnimationFrame(loop);
 }
 GAME.init();

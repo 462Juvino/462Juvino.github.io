@@ -444,6 +444,7 @@ h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;font-size:
   #scr-menu .sub.foot{font-size:12.5px}
 }
 </style>
+<!-- lote1-bonecos-tv-v1 -->
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -1577,7 +1578,7 @@ function envTexture(){
   const tex=pm.fromScene(es,.06).texture;pm.dispose();return tex;
 }
 function initThree(){
-  renderer=new THREE.WebGLRenderer({canvas:glCanvas,antialias:true,
+  renderer=new THREE.WebGLRenderer({canvas:glCanvas,antialias:!PERF.weak,
     powerPreference:"high-performance"});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1811,6 +1812,114 @@ function buildTableStatic(){
     d.position.set(s*(TABLE.w/2+railW/2+.015),railY+.039,i*TABLE.h/4);
     g.add(d);});
 }
+
+/* ---- jogador de sinuca (lote1): colete, mão de apoio na mesa e
+   mão fechada na empunhadura; segue a puxada e o follow do taco ---- */
+let playerMesh=null,playerParts=null,playerMats=null,playerTurnShown=-1;
+function buildPlayer(){
+  const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8,
+    transparent:true});
+  playerMats={skin:M(0xe8b088),shirt:M(0xf5f0e6),vest:M(0x1c2b4a),
+    pants:M(0x22242c),hair:M(0x2a1c12),shoe:M(0x14100c),accent:M(0xc9a24d)};
+  playerMesh=new THREE.Group();playerParts={};
+  const limbMesh=(name,r,mat)=>{
+    const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,1,4,10),mat);
+    m.castShadow=true;playerMesh.add(m);playerParts[name]=m;return m;};
+  const ballMesh=(name,r,mat)=>{
+    const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),mat);
+    m.castShadow=true;playerMesh.add(m);playerParts[name]=m;return m;};
+  limbMesh("thighL",.105,playerMats.pants);limbMesh("shinL",.082,playerMats.pants);
+  limbMesh("thighR",.105,playerMats.pants);limbMesh("shinR",.082,playerMats.pants);
+  limbMesh("torso",.205,playerMats.vest);
+  limbMesh("shoulders",.13,playerMats.shirt);
+  limbMesh("upperL",.082,playerMats.shirt);limbMesh("foreL",.064,playerMats.skin);
+  limbMesh("upperR",.082,playerMats.shirt);limbMesh("foreR",.064,playerMats.skin);
+  limbMesh("neck",.07,playerMats.skin);
+  ballMesh("pelvis",.21,playerMats.pants);
+  ballMesh("head",.19,playerMats.skin);
+  ballMesh("hair",.195,playerMats.hair);
+  ballMesh("bridgeHand",.085,playerMats.skin);
+  ballMesh("bridgeThumb",.045,playerMats.skin);
+  ballMesh("gripHand",.082,playerMats.skin);
+  ballMesh("shoeL",.095,playerMats.shoe);ballMesh("shoeR",.095,playerMats.shoe);
+  const blob=new THREE.Mesh(new THREE.CircleGeometry(.52,20),
+    new THREE.MeshBasicMaterial({color:0x000000,transparent:true,
+      opacity:.35,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2;blob.position.y=.02;blob.scale.set(1.25,.85,1);
+  playerMesh.add(blob);playerParts.blob=blob;
+  playerMesh.visible=false;scene.add(playerMesh);
+}
+let _pv1=null,_pq=null; /* THREE chega por CDN: nada dele no topo */
+function setLimbP(mesh,ax,ay,az,bx,by,bz){
+  if(!_pv1){_pv1=new THREE.Vector3();_pq=new THREE.Quaternion();}
+  _pv1.set(bx-ax,by-ay,bz-az);const len=_pv1.length()||.001;
+  mesh.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);
+  _pq.setFromUnitVectors(new THREE.Vector3(0,1,0),_pv1.normalize());
+  mesh.quaternion.copy(_pq);
+  const r=mesh.geometry.parameters.radius;
+  mesh.scale.set(1,len/(1+2*r),1);
+}
+function posePlayer(cx,cz,dx,dz,opacity,now){
+  if(!playerMesh)return;
+  playerMesh.visible=true;
+  const rx=-dz,rz=dx; /* lado direito do jogador */
+  const charge=G.phase==="charge"?G.charge:0;
+  /* quadril atrás da bola, empurrado pra fora da mesa (sem atravessar) */
+  let back=1.30+charge*.07;
+  let hx=cx-dx*back-rx*.16,hz=cz-dz*back-rz*.16;
+  for(let i=0;i<24;i++){
+    const fx=hx+dx*.30-rx*.10,fz=hz+dz*.30-rz*.10;
+    if(Math.abs(fx)>1.66||Math.abs(fz)>.95)break;
+    hx-=dx*.06;hz-=dz*.06;
+  }
+  const bob=Math.sin(now/620)*.008;
+  const hipY=.94+bob-charge*.03;
+  const sx=hx+dx*.54,sy=hipY+.42,sz=hz+dz*.54;      /* centro dos ombros */
+  const shL=[sx-rx*.20,sy,sz-rz*.20],shR=[sx+rx*.20,sy,sz+rz*.20];
+  const head=[sx+dx*.22,sy+.21,sz+dz*.22];
+  /* mão de apoio na mesa, sob o taco, perto da bola branca */
+  const bridge=[cx-dx*.30,TABLE_Y+.045,cz-dz*.30];
+  /* mão da empunhadura: ponto real do taco (segue puxada/follow) */
+  cueMesh.updateMatrixWorld();
+  const grip=cueMesh.localToWorld(new THREE.Vector3(-1.16,0,0));
+  const footL=[hx+dx*.30-rx*.12,.06,hz+dz*.30-rz*.12];
+  const footR=[hx-dx*.44+rx*.24,.06,hz-dz*.44+rz*.24];
+  const kneeL=[(hx+footL[0])/2+dx*.10,.5,(hz+footL[2])/2+dz*.10];
+  const kneeR=[(hx+footR[0])/2-dx*.04,.52,(hz+footR[2])/2-dz*.04];
+  const elbL=[(shL[0]+bridge[0])/2-rx*.05,(shL[1]+bridge[1])/2-.07,
+    (shL[2]+bridge[2])/2-rz*.05];
+  const elbR=[grip.x+rx*.10,grip.y-.36,grip.z+rz*.10]; /* antebraço vertical */
+  const P=playerParts;
+  setLimbP(P.thighL,hx-rx*.11,hipY,hz-rz*.11,kneeL[0],kneeL[1],kneeL[2]);
+  setLimbP(P.shinL,kneeL[0],kneeL[1],kneeL[2],footL[0],footL[1]+.04,footL[2]);
+  setLimbP(P.thighR,hx+rx*.11,hipY,hz+rz*.11,kneeR[0],kneeR[1],kneeR[2]);
+  setLimbP(P.shinR,kneeR[0],kneeR[1],kneeR[2],footR[0],footR[1]+.04,footR[2]);
+  setLimbP(P.torso,hx,hipY+.04,hz,sx,sy,sz);
+  setLimbP(P.shoulders,shL[0],shL[1],shL[2],shR[0],shR[1],shR[2]);
+  setLimbP(P.upperL,shL[0],shL[1],shL[2],elbL[0],elbL[1],elbL[2]);
+  setLimbP(P.foreL,elbL[0],elbL[1],elbL[2],bridge[0],bridge[1]+.03,bridge[2]);
+  setLimbP(P.upperR,shR[0],shR[1],shR[2],elbR[0],elbR[1],elbR[2]);
+  setLimbP(P.foreR,elbR[0],elbR[1],elbR[2],grip.x,grip.y,grip.z);
+  setLimbP(P.neck,sx,sy+.02,sz,head[0]-dx*.04,head[1]-.10,head[2]-dz*.04);
+  P.pelvis.position.set(hx,hipY+.02,hz);P.pelvis.scale.set(1.05,.8,.9);
+  P.head.position.set(head[0],head[1],head[2]);P.head.scale.set(.94,1.05,.98);
+  P.hair.position.set(head[0]-dx*.035,head[1]+.045,head[2]-dz*.035);
+  P.hair.scale.set(.97,.82,.97);
+  P.bridgeHand.position.set(bridge[0],bridge[1],bridge[2]);
+  P.bridgeHand.scale.set(1.15,.5,1.3);
+  P.bridgeThumb.position.set(bridge[0]+rx*.07,bridge[1]+.055,bridge[2]+rz*.07);
+  P.gripHand.position.copy(grip);P.gripHand.scale.set(1,.9,1);
+  P.shoeL.position.set(footL[0]+dx*.06,.05,footL[2]+dz*.06);
+  P.shoeL.scale.set(1,.55,1.7);P.shoeL.rotation.y=-Math.atan2(dz,dx);
+  P.shoeR.position.set(footR[0]+dx*.06,.05,footR[2]+dz*.06);
+  P.shoeR.scale.set(1,.55,1.7);P.shoeR.rotation.y=-Math.atan2(dz,dx);
+  P.blob.position.set((footL[0]+footR[0])/2,.02,(footL[2]+footR[2])/2);
+  if(playerTurnShown!==G.turn){playerTurnShown=G.turn;
+    playerMats.vest.color.setHex(G.turn?0x5a1f24:0x1c2b4a);}
+  Object.values(playerMats).forEach(m=>m.opacity=opacity);
+  P.blob.material.opacity=.35*opacity;
+}
+
 function buildCue(){
   cueMesh=new THREE.Group();
   const shaftTex=canvasTex(woodCanvas("#dcb98a","#b98c58","#f2dcb4",0));
@@ -1887,6 +1996,7 @@ function buildFx(){
 }
 function spawnParticles(x,y,z,hex,count,speed,up){
   if(!particlePts)return;
+  count=Math.max(2,Math.round(count*[.4,.7,1][qualityLevel]));
   const u=particlePts.userData,pos=particlePts.geometry.attributes.position.array,
     col=particlePts.geometry.attributes.color.array;
   const c=new THREE.Color(hex);
@@ -1928,23 +2038,26 @@ function buildTableScene(){
     scene.add(m);ballMeshes.push(m);
     lastBallPos.push({x:b.x,z:b.z});prevBallActive.push(b.active);}
   if(!cueMesh)buildCue();
+  if(!playerMesh)buildPlayer();
   if(!guideGroup)buildFx();
   G.camPos=null;
 }
+let qualityLevel=1;
 function applyQuality3D(level){
   if(!renderer)return;
+  qualityLevel=level;
   const dpr=window.devicePixelRatio||1;
-  renderer.setPixelRatio(level===2?Math.min(dpr,2):level===1?Math.min(dpr,1.5):1);
-  renderer.shadowMap.enabled=level>0;
-  if(spotLight){spotLight.castShadow=level>0;
-    const sz=level===2?2048:1024;
+  /* DPR teto TV 1.25; sem traverse/needsUpdate nem desligar sombra
+     (recompilar shader trava o tracker): só encolhe mapa e poeira */
+  renderer.setPixelRatio(Math.min(dpr,PERF.tv?1.25:[1,1.25,1.5][level]));
+  if(spotLight){const sz=[512,1024,2048][level];
     if(spotLight.shadow.mapSize.x!==sz){
       spotLight.shadow.mapSize.set(sz,sz);
       if(spotLight.shadow.map){spotLight.shadow.map.dispose();
         spotLight.shadow.map=null;}}}
-  scene.traverse(o=>{
-    if(o.name==="lightCone"||o.name==="dust")o.visible=level>0;
-    if(o.material)o.material.needsUpdate=true;});
+  if(dustPts)dustPts.visible=level>0;
+  if(scene)scene.traverse(o=>{
+    if(o.name==="lightCone")o.visible=level>0;});
   resize3D();
 }
 function resize3D(){
@@ -2038,7 +2151,7 @@ function renderGame(dt,now){
           const s=scale*(1+.25*Math.sin(now/160-k*.7));
           d.scale.set(s,s,s);
           d.position.set(x1+(x2-x1)*t,y,z1+(z2-z1)*t);}};
-      dots(cue.x,cue.z,gd.ghost.x,gd.ghost.z,0xffffff,.055,1);
+      dots(cue.x,cue.z,gd.ghost.x,gd.ghost.z,0xffffff,qualityLevel===0?.11:.055,1);
       guideRing.visible=true;
       guideRing.position.set(gd.ghost.x,TABLE_Y+.006,gd.ghost.z);
       const rp=1+.07*Math.sin(now/180);guideRing.scale.set(rp,rp,1);
@@ -2088,7 +2201,9 @@ function renderGame(dt,now){
         cueMesh.rotation.set(0,-ang,elev);
         cueMesh.userData.parts.forEach(p=>{
           p.material.opacity=opacity;});
-      }else prevCueAnimT=G.cueAnimT;
+        posePlayer(cx,cz,dx,dz,opacity,now);
+      }else{prevCueAnimT=G.cueAnimT;
+        if(playerMesh)playerMesh.visible=false;}
     }
     if(G.cueAnimT<9)G.cueAnimT+=dt;
     /* poeira + partículas */
@@ -2121,9 +2236,9 @@ function renderGame(dt,now){
       wantLook=new THREE.Vector3(mx*.8,TABLE_Y,mz*.55);wantFov=54;
     }else{
       const dx=Math.cos(G.aimAng),dz=Math.sin(G.aimAng);
-      const dist=portrait?1.42:1.12;
-      wantPos=new THREE.Vector3(cue.x-dx*dist-dz*.13,
-        TABLE_Y+(portrait?.66:.5),cue.z-dz*dist+dx*.13);
+      const dist=portrait?1.72:1.52;
+      wantPos=new THREE.Vector3(cue.x-dx*dist-dz*.27,
+        TABLE_Y+(portrait?.74:.62),cue.z-dz*dist+dx*.27);
       wantLook=new THREE.Vector3(cue.x+dx*1.3,TABLE_Y+.01,cue.z+dz*1.3);
       wantFov=G.phase==="charge"?52-G.charge*6:52;
     }
@@ -2155,7 +2270,7 @@ function render2D(){
   if(glCanvas.style.display!=="none")glCanvas.style.display="none";
   $("loading3d").classList.remove("on");
   const c2=cv.getContext("2d");
-  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const dpr=Math.min(window.devicePixelRatio||1,PERF.tv?1.25:1.5);
   if(cv.width!==innerWidth*dpr){cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;}
   c2.setTransform(dpr,0,0,dpr,0,0);
   const W=innerWidth,H=innerHeight;
@@ -2166,7 +2281,7 @@ function render2D(){
   bg.addColorStop(0,"#1c2b1e");bg.addColorStop(1,"#0a0f0a");
   c2.fillStyle=bg;c2.fillRect(0,0,W,H);
   c2.save();
-  c2.shadowColor="rgba(0,0,0,.7)";c2.shadowBlur=42;c2.shadowOffsetY=18;
+  c2.shadowColor="rgba(0,0,0,.7)";c2.shadowBlur=PERF.weak?0:24;c2.shadowOffsetY=18;
   c2.fillStyle="#4a2f18";
   c2.beginPath();c2.roundRect(X(-TABLE.w/2-.17),Z(-TABLE.h/2-.17),
     (TABLE.w+.34)*sc,(TABLE.h+.34)*sc,20);c2.fill();
@@ -2970,9 +3085,14 @@ function loadThree(i){
   document.head.appendChild(sc);
 }
 /* qualidade automática: fps baixo -> pixelRatio/sombra menores */
-const quality={level:2,fpsEMA:60,cool:0}; /* 2 alto,1 médio,0 leve */
-function qualityTick(dt){
-  if(dt>0)quality.fpsEMA=quality.fpsEMA*.95+(1/Math.max(dt,.001))*.05;
+const PERF=(()=>{const ua=navigator.userAgent||"";
+  const tv=/smarttv|tizen|webos|android tv|googletv|hbbtv|netcast|viera|bravia/i.test(ua);
+  const weak=tv||(navigator.hardwareConcurrency||8)<=4||
+    (navigator.deviceMemory||8)<=4;
+  return{tv,weak};})();
+const quality={level:PERF.weak?0:1,fpsEMA:60,cool:3};
+function qualityTick(dt){ /* dt REAL, sem o clamp do gameplay */
+  if(dt>0&&dt<.5)quality.fpsEMA=quality.fpsEMA*.92+(1/dt)*.08;
   quality.cool-=dt;
   if(quality.cool>0)return;
   if(quality.fpsEMA<38&&quality.level>0){
@@ -2984,7 +3104,9 @@ function qualityTick(dt){
 /* ================= loop ================= */
 let lastT=performance.now();
 function loop(now){
-  const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
+  const rawDt=(now-lastT)/1000;
+  const dt=clamp(rawDt,0,.05);lastT=now;
+  if(document.hidden){requestAnimationFrame(loop);return;}
   MainLock.prompt((camOn&&!testMode&&!phoneMode&&screen!=="count")
     ?MainLock.statusText(0,[0],now,[""],screen==="game"?900:700)
     :null);
@@ -2992,7 +3114,7 @@ function loop(now){
   if(screen==="calib")calibTick(now,true);
   if(screen==="game")GAME.step(dt,now);
   GAME.render(dt,now);
-  if(screen==="game")qualityTick(dt);
+  if(screen==="game")qualityTick(rawDt);
   requestAnimationFrame(loop);
 }
 GAME.init();
