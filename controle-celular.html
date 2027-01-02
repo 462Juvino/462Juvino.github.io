@@ -150,6 +150,7 @@
 var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 var jogo = (params.get("jogo") || "").toLowerCase();
+var jogador = params.get("p"); if (jogador==="1"||jogador==="2") document.title = (jogador==="1"?"🔵 Jogador 1":"🔴 Jogador 2") + " — " + document.title;
 var ehTenis = jogo === "tenis";
 var ehKart = jogo === "kart";
 var ehControle = !!jogo;
@@ -327,7 +328,7 @@ if (!sala) {
       (jogo ? "&jogo=" + encodeURIComponent(jogo) : "");
   });
 } else {
-  $("salaLabel").textContent = "SALA " + sala;
+  $("salaLabel").textContent = (jogador==="1"?"🔵 JOGADOR 1 · ":jogador==="2"?"🔴 JOGADOR 2 · ":"") + "SALA " + sala;
   conectar();
 }
 

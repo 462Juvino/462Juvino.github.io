@@ -61,6 +61,7 @@ sem gravar nada. 🔒</div>
 "use strict";
 var params=new URLSearchParams(location.search);
 var sala=(params.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+var jogador=params.get("p");if(jogador==="1"||jogador==="2")document.title=(jogador==="1"?"🔵 Jogador 1":"🔴 Jogador 2")+" — "+document.title;
 var $=function(id){return document.getElementById(id);};
 var peer=null,call=null,conn=null,stream=null,facing="user",ligado=false,retry=null;
 function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
@@ -72,7 +73,7 @@ if(!sala){
     var code=$("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
     if(code)location.search="?sala="+encodeURIComponent(code);});
 }else{
-  $("salaLabel").textContent="SALA "+sala;
+  $("salaLabel").textContent=(jogador==="1"?"🔵 JOGADOR 1 · ":jogador==="2"?"🔴 JOGADOR 2 · ":"")+"SALA "+sala;
   status("Toca em Ligar câmera do celular e apoia ele apontando pra você.");
 }
 function loadPeer(cb){
