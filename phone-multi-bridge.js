@@ -1,4 +1,4 @@
-/* phone-multi-bridge.js v1 — multiplayer misto P1/P2 (Rafael 2027-01-02).
+/* phone-multi-bridge.js v1.1 — multiplayer misto P1/P2 (Rafael 2027-01-02).
    Cada jogador escolhe a fonte: 📱 controle (QR próprio), 📷 câmera do
    celular (QR próprio), webcam local (só P1) ou máquina/ninguém (P2).
    Misturas livres: controle+controle, câmera+câmera, webcam+celular,
@@ -112,11 +112,11 @@ function prepara(i){
    j.ctl=new CameraCore.PhoneController({transport:j.transport,
     baseUrl:CTRL+"?jogo="+encodeURIComponent(CFG.slug)+"&p="+(i+1)+"&v=3",
     rangeDeg:CFG.rangeDeg||46,
-    onShoot:function(){if(CFG.onShoot)CFG.onShoot(i+1);
+    onShoot:function(){if(CFG.onShoot)CFG.onShoot(i+1);else defShoot(i);
      document.dispatchEvent(new CustomEvent("rdm-multi-shoot",{detail:{jogador:i+1}}));},
     onState:function(st){j.pointer=st.pointer;j.payload=st.payload;j.ultimo=Date.now();
      if(!j.pronto){j.pronto=true;status(i,"✅ Controle respondendo!","ok");}
-     if(CFG.onState)CFG.onState(i+1,st);
+     if(CFG.onState)CFG.onState(i+1,st);else defState(i,st);
      document.dispatchEvent(new CustomEvent("rdm-multi-state",{detail:{jogador:i+1,state:st}}));},
     onError:function(e){status(i,"❌ "+(e&&e.message||e),"erro");}});
    j.sala=j.ctl.sala;code.textContent=j.sala;qr(img,j.ctl.url);j.ctl.start();
@@ -185,15 +185,74 @@ function garanteWebcam(){
  if(!origGUM)return Promise.reject(new Error("Sem webcam neste navegador."));
  return origGUM({video:{width:{ideal:640},height:{ideal:480},facingMode:{ideal:"user"}},audio:false})
   .then(function(s){j.stream=s;localStream=s;});}
+
+/* ---- comportamento padrão (jogos sem onState próprio) ----
+   P1/P2 controle viram ponteiros reais com pointerId próprio;
+   modo keys: P1 setas+espaço, P2 WASD+Enter. */
+var defDown=[false,false],defKeys=[{},{}];
+function defFire(i,type,x,y,buttons){
+ var t=document.elementFromPoint(x,y)||document.body;
+ var o={bubbles:true,cancelable:true,clientX:x,clientY:y,button:0,buttons:buttons||0,
+  pointerId:91+i,pointerType:"touch",isPrimary:i===0};
+ try{t.dispatchEvent(new PointerEvent(type,o));}catch(e){}
+ var mt={pointermove:"mousemove",pointerdown:"mousedown",pointerup:"mouseup"}[type];
+ if(mt&&i===0)t.dispatchEvent(new MouseEvent(mt,o));
+ if(t.tagName!=="CANVAS"&&t.tagName!=="BUTTON"&&t.tagName!=="A"){
+  var cvs=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height;})[0];
+  if(cvs){try{cvs.dispatchEvent(new PointerEvent(type,o));}catch(e){}
+   if(mt&&i===0)cvs.dispatchEvent(new MouseEvent(mt,o));}}}
+function defKey(i,code,downK){
+ if(!!defKeys[i][code]===downK)return;defKeys[i][code]=downK;
+ var k=code==="Space"?" ":code==="Enter"?"Enter":code.length===4?code.slice(3).toLowerCase():code;
+ [document,window].forEach(function(alvo){
+  alvo.dispatchEvent(new KeyboardEvent(downK?"keydown":"keyup",{key:k,code:code,bubbles:true,cancelable:true}));});}
+function defState(i,st){
+ if(!ativo)return;
+ var x=st.pointer.x*innerWidth,y=st.pointer.y*innerHeight;
+ defFire(i,"pointermove",x,y,defDown[i]?1:0);
+ if(CFG.modo==="swipe"&&!defDown[i]){defFire(i,"pointerdown",x,y,1);defDown[i]=true;}
+ if(CFG.modo==="keys"){
+  var m=i===0?["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]:["KeyA","KeyD","KeyW","KeyS"];
+  defKey(i,m[0],st.pointer.x<.38);defKey(i,m[1],st.pointer.x>.62);
+  defKey(i,m[2],st.pointer.y<.34);defKey(i,m[3],st.pointer.y>.72);}
+ var pl=st.payload||{},up=(pl.sess||"")+"|"+pl.shootUpSeq;
+ if(typeof pl.shootUpSeq==="number"&&pl.shootUpSeq>0&&up!==defState["u"+i]){
+  defState["u"+i]=up;
+  if(defDown[i]&&CFG.modo!=="swipe"){defFire(i,"pointerup",x,y,0);defDown[i]=false;}
+  if(CFG.modo==="keys")defKey(i,i===0?"Space":"Enter",false);}}
+function defShoot(i){
+ var j=J[i],x=j.pointer.x*innerWidth,y=j.pointer.y*innerHeight;
+ if(!ativo){defFire(i,"pointerdown",x,y,1);
+  setTimeout(function(){defFire(i,"pointerup",x,y,0);
+   var t=document.elementFromPoint(x,y);if(t&&t.click)t.click();},70);return;}
+ if(CFG.modo==="keys"){var c=i===0?"Space":"Enter";defKey(i,c,true);
+  setTimeout(function(){defKey(i,c,false);},120);return;}
+ if(CFG.modo==="drag"){defFire(i,"pointerdown",x,y,1);var len=.45*innerHeight;
+  for(var k=1;k<=6;k++)(function(k){setTimeout(function(){
+   defFire(i,"pointermove",x,Math.max(0,y-len*k/6),1);
+   if(k===6)defFire(i,"pointerup",x,Math.max(0,y-len),0);},k*28);})(k);return;}
+ defFire(i,"pointerdown",x,y,1);defDown[i]=true;
+ if(CFG.modo!=="hold")setTimeout(function(){
+  if(defDown[i]){defFire(i,"pointerup",x,y,0);defDown[i]=false;}},90);}
+function defStart(info){
+ var btns=[].slice.call(document.querySelectorAll("button,[role=button],a"))
+  .filter(function(b){return !b.closest("#rdmMultiLobby")&&b.id!=="rdmMultiBtn"&&!b.disabled;});
+ var clica=function(re){var b=btns.filter(function(x){return re.test(x.textContent||"");})[0];
+  if(b){b.click();return true;}return false;};
+ var seq=[];
+ if(info.fontes[1]!=="maquina")seq.push(/2 jogadores|dois jogadores|duo|família|familia/i);
+ if(info.cameras>0)seq.push(/ligar câmera|ligar camera/i);
+ else seq.push(/sem câmera|sem camera|modo teste|testar sem/i);
+ seq.push(/tô pronto|to pronto|começar|comecar|iniciar|jogar/i);
+ var n=0;(function passo(){if(n>=seq.length)return;
+  if(clica(seq[n])){n++;setTimeout(passo,800);}else{n++;passo();}})();}
 function comecar(){
  garanteWebcam().then(function(){
   ativo=true;lobby.classList.remove("on");hideBtn();live.style.display="block";
   var info={fontes:[J[0].fonte,J[1].fonte],cameras:fontesCamera().length};
   document.dispatchEvent(new CustomEvent("rdm-multi-start",{detail:info}));
   if(CFG.onStart)CFG.onStart(info);
-  else{var btns=[].slice.call(document.querySelectorAll("button"));
-   var alvo=btns.filter(function(b){return /2 jogadores|dois jogadores|duo|versus/i.test(b.textContent||"")&&!b.closest("#rdmMultiLobby");})[0];
-   if(alvo)alvo.click();}
+  else defStart(info);
  }).catch(function(e){status(0,"❌ Webcam: "+(e&&e.message||e),"erro");});}
 function parar(){ativo=false;live.style.display="none";
  clearInterval(compTimer);compTimer=null;
