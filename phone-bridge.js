@@ -169,7 +169,7 @@ function hideBtn(){btnOculto=true;var b=$("rdmPhoneBtn");if(b)b.classList.add("o
 function showBtn(){btnOculto=false;var b=$("rdmPhoneBtn");if(b)b.classList.remove("oculto");}
 function mount(){
  if($("rdmPhoneBtn"))return;
- var b=el("button",null,"📱 Celular");b.id="rdmPhoneBtn";b.type="button";
+ var b=el("button",null,"📱 Controle");b.id="rdmPhoneBtn";b.type="button";
  b.title="Jogar com celular como controle";
  b.addEventListener("click",openLobby);
  document.body.appendChild(b);

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>Celular câmera — RDM Studio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+background:radial-gradient(120% 120% at 50% 0%,#2a1030,#12081c);color:#fdf4ff;
+display:flex;flex-direction:column;align-items:center;gap:12px;
+padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+h1{font-size:23px;margin:2px 0 0;text-align:center}
+.sala{font-size:16px;color:#ffd23e;font-weight:800;letter-spacing:.22em}
+.aviso{max-width:440px;text-align:center;font-size:15.5px;line-height:1.45;
+background:rgba(244,114,182,.12);border:2px solid rgba(244,114,182,.55);
+border-radius:14px;padding:10px 14px}
+#status{min-height:44px;max-width:440px;text-align:center;font-size:15.5px;
+line-height:1.4;color:#f5d0fe;font-weight:600}
+#status.ok{color:#4ade80}#status.erro{color:#ffb3ab}
+#prev{width:min(94vw,440px);aspect-ratio:4/3;object-fit:cover;border-radius:20px;
+background:#000;border:2px solid #f472b6;display:none}
+#prev.espelho{transform:scaleX(-1)}
+button{font-family:inherit;font-weight:900;border:0;cursor:pointer;
+border-radius:18px;min-height:58px;padding:14px 22px;font-size:18px;touch-action:manipulation}
+button:active{transform:translateY(3px)}
+#ligar{background:linear-gradient(180deg,#f472b6,#be185d);color:#fff;
+width:min(94vw,440px);box-shadow:0 6px 0 #831843;font-size:20px}
+.linha{display:none;gap:10px;width:min(94vw,440px)}
+.linha button{flex:1;background:#3b1d5c;color:#fae8ff;box-shadow:0 5px 0 #1d1030}
+#parar{background:#b91c1c;color:#fff;box-shadow:0 5px 0 #7f1d1d}
+#manual{display:none;gap:10px;flex-wrap:wrap;justify-content:center}
+#manual input{font:inherit;font-size:20px;font-weight:800;text-align:center;
+text-transform:uppercase;letter-spacing:.2em;width:210px;padding:12px;
+border-radius:14px;border:2px solid #9d4edd;background:#24103a;color:#fff}
+#manual button{background:#ffd23e;color:#3b1d5c}
+</style>
+</head>
+<body>
+<h1>📷 Celular câmera</h1>
+<div class="sala" id="salaLabel"></div>
+<div class="aviso">Apoia o celular <b>apontando pra você</b> (frontal) ou usa a
+<b>traseira</b> se alguém segurar. A imagem vai <b>direto pra TV/PC</b>,
+sem gravar nada. 🔒</div>
+<div id="status">Preparando…</div>
+<form id="manual">
+  <input id="codigo" maxlength="8" autocomplete="off" placeholder="CÓDIGO" aria-label="Código da sala">
+  <button type="submit">Entrar</button>
+</form>
+<video id="prev" autoplay playsinline muted></video>
+<button id="ligar" type="button">📷 Ligar câmera do celular</button>
+<div class="linha" id="linha">
+  <button id="trocar" type="button">🔄 Frontal/Traseira</button>
+  <button id="parar" type="button">⏹ Parar</button>
+</div>
+<script>
+"use strict";
+var params=new URLSearchParams(location.search);
+var sala=(params.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+var $=function(id){return document.getElementById(id);};
+var peer=null,call=null,conn=null,stream=null,facing="user",ligado=false,retry=null;
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+if(!sala){
+  $("salaLabel").textContent="SEM CÓDIGO NA URL";
+  status("Escaneia o QR da tela da TV/PC ou digita o código:");
+  $("manual").style.display="flex";$("ligar").style.display="none";
+  $("manual").addEventListener("submit",function(ev){ev.preventDefault();
+    var code=$("codigo").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(code)location.search="?sala="+encodeURIComponent(code);});
+}else{
+  $("salaLabel").textContent="SALA "+sala;
+  status("Toca em Ligar câmera do celular e apoia ele apontando pra você.");
+}
+function loadPeer(cb){
+  if(typeof Peer!=="undefined")return cb();
+  var cdns=["https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+            "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"];
+  (function tenta(i){
+    if(typeof Peer!=="undefined")return cb();
+    if(i>=cdns.length)return status("Não carregou a conexão (internet?). Recarrega a página.","erro");
+    var sc=document.createElement("script");sc.src=cdns[i];
+    sc.onload=function(){tenta(i+1);};sc.onerror=function(){tenta(i+1);};
+    document.head.appendChild(sc);
+  })(0);
+}
+function constraints(){
+  return {audio:false,video:{facingMode:{ideal:facing},
+    width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}}};
+}
+function tuneSender(){
+  try{
+    var pc=call&&call.peerConnection;if(!pc)return;
+    pc.getSenders().forEach(function(s){
+      if(!s.track||s.track.kind!=="video")return;
+      s.track.contentHint="motion";
+      var p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
+      p.encodings[0].maxBitrate=1200000;
+      p.encodings[0].maxFramerate=30;
+      p.degradationPreference="maintain-framerate";
+      s.setParameters(p).catch(function(){});
+    });
+  }catch(e){}
+}
+function conectar(){
+  if(!ligado||!stream)return;
+  loadPeer(function(){
+    try{if(peer)peer.destroy();}catch(e){}
+    peer=new Peer({debug:0});
+    peer.on("open",function(){
+      var host="rdm-cam-"+sala.toLowerCase();
+      conn=peer.connect(host,{reliable:true});
+      conn.on("data",function(d){if(d&&d.type==="stop")parar(true);});
+      call=peer.call(host,stream);
+      if(!call){agendar();return;}
+      call.on("close",function(){if(ligado){status("Conexão caiu — reconectando sozinho…");agendar();}});
+      call.on("error",function(){if(ligado)agendar();});
+      setTimeout(tuneSender,800);
+      status("🔴 Transmitindo pra TV/PC! Agora joga de frente pra câmera.","ok");
+    });
+    peer.on("error",function(err){
+      if(!ligado)return;
+      var t=err&&err.type||"";
+      status(t==="peer-unavailable"
+        ? "Procurando a tela da TV/PC… confere se o QR continua aberto lá. Tentando de novo sozinho."
+        : "Erro de conexão ("+(t||err)+"). Tentando de novo sozinho…","erro");
+      agendar();
+    });
+    peer.on("disconnected",function(){if(ligado)agendar();});
+  });
+}
+function agendar(){
+  if(retry||!ligado)return;
+  retry=setTimeout(function(){retry=null;conectar();},3000);
+}
+function mostrarPreview(){
+  var v=$("prev");v.srcObject=stream;v.style.display="block";
+  v.className=facing==="user"?"espelho":"";
+  $("ligar").style.display="none";$("linha").style.display="flex";
+}
+$("ligar").addEventListener("click",function(){
+  if(!sala||ligado)return;
+  status("Pedindo permissão da câmera…");
+  navigator.mediaDevices.getUserMedia(constraints())
+   .then(function(s){
+     stream=s;ligado=true;mostrarPreview();conectar();
+     if(navigator.wakeLock&&navigator.wakeLock.request)
+       navigator.wakeLock.request("screen").catch(function(){});
+   })
+   .catch(function(e){
+     status("Câmera não abriu ("+(e&&e.name||e)+"). Libera a permissão da câmera pro navegador e toca de novo.","erro");
+   });
+});
+$("trocar").addEventListener("click",function(){
+  if(!ligado)return;
+  facing=facing==="user"?"environment":"user";
+  status("Trocando pra câmera "+(facing==="user"?"frontal":"traseira")+"…");
+  navigator.mediaDevices.getUserMedia(constraints())
+   .then(function(s){
+     var novo=s.getVideoTracks()[0],velho=stream.getVideoTracks()[0];
+     var pc=call&&call.peerConnection;
+     var sender=pc&&pc.getSenders().filter(function(x){return x.track&&x.track.kind==="video";})[0];
+     var done=function(){
+       stream.removeTrack(velho);stream.addTrack(novo);
+       try{velho.stop();}catch(e){}
+       mostrarPreview();tuneSender();
+       status("🔴 Transmitindo ("+(facing==="user"?"frontal":"traseira")+").","ok");
+     };
+     if(sender&&sender.replaceTrack)sender.replaceTrack(novo).then(done).catch(function(){conectar();done();});
+     else{done();conectar();}
+   })
+   .catch(function(e){
+     facing=facing==="user"?"environment":"user";
+     status("Essa lente não abriu ("+(e&&e.name||e)+") — continuei na anterior.","erro");
+   });
+});
+function parar(remoto){
+  ligado=false;
+  if(conn)try{conn.send({type:"stop"});}catch(e){}
+  if(call)try{call.close();}catch(e){}call=null;
+  if(peer)try{peer.destroy();}catch(e){}peer=null;
+  if(stream)stream.getTracks().forEach(function(t){try{t.stop();}catch(e){}});
+  stream=null;
+  $("prev").style.display="none";$("prev").srcObject=null;
+  $("linha").style.display="none";$("ligar").style.display="block";
+  status(remoto?"A TV/PC desligou a câmera. Toca em Ligar pra transmitir de novo."
+               :"Câmera desligada. Toca em Ligar pra transmitir de novo.");
+}
+$("parar").addEventListener("click",function(){parar(false);});
+window.addEventListener("pagehide",function(){
+  if(conn)try{conn.send({type:"stop"});}catch(e){}
+});
+</script>
+</body>
+</html>
