@@ -264,6 +264,15 @@ h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;font-size:
 }
 </style>
 <!-- lote1-bonecos-tv-v1 -->
+<style data-multi-misto>
+/* multi-misto-v1: botao da ponte no centro embaixo (entre os solo),
+   pilula multiplayer abaixo da mira (canto direito), menu com respiro */
+body #rdmMultiBtn{bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body #rdmMultiLive{top:calc(80px + env(safe-area-inset-top,0px));left:auto;right:8px;transform:none}
+#scr-menu{padding-bottom:calc(52px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media (orientation:landscape) and (max-height:500px){#scr-menu{padding-bottom:44px}body #rdmMultiLive{top:calc(72px + env(safe-area-inset-top,0px))}}
+</style>
+<!-- multi-misto-v1 -->
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -1106,7 +1115,10 @@ function promptAim(){
   if(screen!=="game")return;
   if(isCpuTurn()){showPrompt("🤖 Vez da máquina…");return;}
   const who=mode==="2p"?names()[G.turn]+" · ":"";
-  showPrompt(who+(phoneMode?"📱 gira pra mirar · toca, puxa o celular pra trás e toca pra tacar":
+  showPrompt(who+(multiAtivo?multiTurnHint(
+      "📱 seu controle gira pra mirar · toca, puxa o celular pra trás e toca pra tacar",
+      "✋ sua mão mira · ✊ fecha e puxa pra baixo/afasta · abre ✋ pra tacar"):
+    phoneMode?"📱 gira pra mirar · toca, puxa o celular pra trás e toca pra tacar":
     camOn&&!testMode?"✋ mão mira · ✊ fecha e puxa pra baixo/afasta · abre ✋ pra tacar":
     "🖱️ mouse mira · segura e arrasta pra baixo pra puxar · solta pra tacar")+" · ◎ vista");
 }
@@ -2180,7 +2192,33 @@ const menuTracker=HandMouse.makeTracker();
 let muted=false, AC=null;
 let navState=HandMouse.create();navState.latch=true;navState.backLatch=true;
 const navIds=new WeakMap();let navIdSeq=0;
-function lockNeeded(){return [0];} /* 2P alternado: mesma mão principal, vez de cada um */
+/* ================= multi-misto-v1 =================
+   Multiplayer misto (phone-multi-bridge.js): turnos, cada jogador
+   joga a SUA vez com a SUA fonte (controle/câmera do celular/
+   webcam só P1/máquina só P2), misturas livres. Só a fonte de
+   quem está na vez mira/carrega — a do outro é ignorada.
+   2 câmeras = imagem composta da ponte (P1 esquerda, P2 direita)
+   já espelhada por metade: facing=environment pra não espelhar
+   de novo, mira remapeada da metade de cada um. 1 câmera só =
+   stream direto, selfie normal. P2 máquina = modo normal. */
+let multiAtivo=false, multiFontes=[null,null], multiCameras=0;
+const multiPtr=[{x:.5,y:.5,at:0},{x:.5,y:.5,at:0}];
+const neutrals=[{x:.5,y:.5},{x:.5,y:.5}];
+let calibSamples2=[[],[]];
+const handFilters=[{x:OneEuro(1.6,.9),y:OneEuro(1.6,.9)},
+                   {x:OneEuro(1.6,.9),y:OneEuro(1.6,.9)}];
+let prevHands=[null,null];
+function multiEhCamera(i){return multiAtivo&&(multiFontes[i]==="camera"||multiFontes[i]==="webcam");}
+function multiEhControle(i){return multiAtivo&&multiFontes[i]==="controle";}
+function multiCamSlots(){return [0,1].filter(i=>multiEhCamera(i));}
+function multiDescricao(){
+  const rot={controle:"📱 controle",camera:"📷 câmera do celular",
+    webcam:"🎥 webcam daqui",maquina:"🤖 máquina"};
+  return "🔵 P1 "+(rot[multiFontes[0]]||multiFontes[0])+
+         " · 🔴 P2 "+(rot[multiFontes[1]]||multiFontes[1]);}
+function multiTurnHint(txtControle,txtCamera){
+  return multiEhControle(G.turn)?txtControle:txtCamera;}
+function lockNeeded(){return multiAtivo?multiCamSlots():[0];}
 const store=(()=>{const blank=GAME.blankStore();
   try{const s=JSON.parse(localStorage.getItem(GAME.storeKey)||"null");
     if(s&&typeof s==="object")return Object.assign(blank,s);}catch(e){}
@@ -2193,8 +2231,7 @@ function OneEuro(minCut,beta){let x=null,dx=0,t=null;
     const cut=minCut+beta*Math.abs(dx), a=1/(1+1/(2*Math.PI*cut*dt));
     x=x+a*(v-x); return x; };
   f.reset=()=>{x=null;dx=0;t=null;}; return f;}
-const handFilter={x:OneEuro(1.6,.9),y:OneEuro(1.6,.9)};
-let prevHand=null;
+/* filtros/ultima mao por jogador: handFilters/prevHands (multi) */
 /* ================= som ================= */
 function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} }
   if(AC&&AC.state==="suspended")AC.resume().catch(()=>{}); return AC; }
@@ -2231,7 +2268,7 @@ function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("sho
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2800); }
 /* ================= telas / HUD ================= */
 const screens=["menu","setup","calib","count","help","ranking","pause","end","phone"];
-function show(name){ screen=name;
+function show(name){ if(name==="menu")multiDesliga(); screen=name;
   screens.forEach(s=>$("scr-"+s).classList.toggle("on",s===name));
   const inGame=(name==="game"||name==="pause"||name==="count");
   $("hud").classList.toggle("on",inGame||name==="end");
@@ -2536,31 +2573,42 @@ function onHands(res){
   });
   const cands=raw.map(h=>({label:h.label,x:h.palmX,y:h.palmY,palm:h.palmSize,
     open:h.openMenu,raw:h}));
-  const asg=MainLock.assign(cands,[0],now,screen!=="count");
+  const needed=multiAtivo?multiCamSlots():[0];
+  const asg=MainLock.assign(cands,needed,now,screen!=="count");
   handList=[null,null];
-  if(asg.bySlot[0]){
-    const h=asg.bySlot[0].raw;
+  needed.forEach(slot=>{
+    if(!asg.bySlot[slot])return;
+    const h=asg.bySlot[slot].raw;
+    /* 2 câmeras: composta 🔵 esq/🔴 dir já espelhada por metade;
+       a mira de cada um sai da SUA metade pra tela inteira */
+    const hx=(multiAtivo&&multiCameras>=2)?clamp((h.x-slot*.5)*2,0,1):h.x;
+    const neu=neutrals[slot]||neutral;
     const gx=2.15, gy=2.0;
-    let cx=clamp(.5+(h.x-neutral.x)*gx,0,1), cy=clamp(.5+(h.y-neutral.y)*gy,0,1);
-    if(!prevHand||now-prevHand.t>450){handFilter.x.reset();handFilter.y.reset();}
-    cx=handFilter.x(cx,now); cy=handFilter.y(cy,now);
+    let cx=clamp(.5+(hx-neu.x)*gx,0,1), cy=clamp(.5+(h.y-neu.y)*gy,0,1);
+    const prev=prevHands[slot];
+    if(!prev||now-prev.t>450){handFilters[slot].x.reset();handFilters[slot].y.reset();}
+    cx=handFilters[slot].x(cx,now); cy=handFilters[slot].y(cy,now);
     let vx=0,vy=0;
-    if(prevHand&&now>prevHand.t&&now-prevHand.t<=450){
-      const dt=(now-prevHand.t)/1000; vx=(cx-prevHand.cx)/dt; vy=(cy-prevHand.cy)/dt;}
-    const out={cx,cy,rawX:h.x,rawY:h.y,fist:h.open<1.18,open:h.open,extended:h.extended,
+    if(prev&&now>prev.t&&now-prev.t<=450){
+      const dt=(now-prev.t)/1000; vx=(cx-prev.cx)/dt; vy=(cy-prev.cy)/dt;}
+    const out={cx,cy,rawX:hx,rawY:h.y,fist:h.open<1.18,open:h.open,extended:h.extended,
       palmSize:h.palmSize,palmX:h.palmX,palmY:h.palmY,
-      fistMenu:h.fistMenu,openMenu:h.openMenu,vx,vy,speed:Math.hypot(vx,vy),t:now};
-    handList[0]=out; prevHand=out;
-  }
+      fistMenu:h.fistMenu,openMenu:h.openMenu,vx,vy,speed:Math.hypot(vx,vy),t:now,slot};
+    handList[slot]=out; prevHands[slot]=out;
+  });
   allHands=raw.map(h=>({palmX:h.palmX,palmY:h.palmY,t:now}));
-  if(handList[0]){
+  const mhMenu=handList[0]||handList[1];
+  const mh=multiAtivo?handList[G.turn]:handList[0];
+  if(mhMenu){
     lastHandAt=now;
-    menuHand=handList[0];menuHandAt=now;
-    menuTracker.push(handList[0].palmX,handList[0].palmY,now);
+    menuHand=mhMenu;menuHandAt=now;
+    menuTracker.push(mhMenu.palmX,mhMenu.palmY,now);
+  }else menuHand=null;
+  if(mh){
     if(screen==="game"&&!phoneMode){
-      setAim(handList[0].cx,handList[0].cy,"hand");
-      /* ✊ fecha = carrega força · abrir = solta a tacada (histerese) */
-      const fist=gameFist(handList[0].extended,fistWas,handList[0].open);G.lastPalm=handList[0].palmSize||G.lastPalm;
+      setAim(mh.cx,mh.cy,"hand");
+      /* ✊ fecha e puxa = força · abrir = taca (histerese, só na vez) */
+      const fist=gameFist(mh.extended,fistWas,mh.open);G.lastPalm=mh.palmSize||G.lastPalm;
       /* entrou na mira já de punho fechado (clique/contagem/vez da
          máquina): exige abrir antes — nada de carregar sozinho */
       if(G.phase==="aim"&&prevPhase!=="aim")fistWas=fist;
@@ -2568,14 +2616,16 @@ function onHands(res){
       else if(!fist&&fistWas)actionUp("hand");
       fistWas=fist;prevPhase=G.phase;
     }
-  }else{ menuHand=null;
-    /* mão sumiu carregando: cancela a força em vez de travar nela
-       pra sempre (era outro caminho do "nem joga") */
+  }else{
+    /* mão de quem está na vez sumiu carregando: cancela a força em
+       vez de travar nela pra sempre (era outro caminho do "nem joga") */
+    const prevTurn=prevHands[multiAtivo?G.turn:0];
     if(actionHeld&&actionSrc==="hand"&&screen==="game"&&
-       now-lastHandAt>650){actionHeld=false;actionSrc=null;
+       now-(prevTurn?prevTurn.t:lastHandAt)>650){actionHeld=false;actionSrc=null;
       GAME.cancelCharge();}
     fistWas=false; }
-  $("camTag").textContent=handList[0]?(G.phase==="charge"&&G.pullSrc==="hand"?"✊ puxando… "+Math.round(G.charge*100)+"% · abre pra tacar":handList[0].fist?"✊ mão fechada":"✋ mão na mira")
+  $("camTag").textContent=mhMenu?(G.phase==="charge"&&G.pullSrc==="hand"?"✊ puxando… "+Math.round(G.charge*100)+"% · abre pra tacar":mhMenu.fist?"✊ mão fechada":"✋ mão na mira")
+    :multiAtivo?"✋ levanta sua mão (quem é câmera)…"
     :MainLock.locked(0)?"✋ procurando a mão principal…":"✋ levanta a mão principal…";
   if(screen==="calib")calibTick(now);
 }
@@ -2662,7 +2712,7 @@ function menuTick(now){
     else if(ev.type==="back")goBack();}
 }
 function pauseGestureTick(now){
-  if(!camOn||phoneMode)return;
+  if(!camOn||phoneMode||(multiAtivo&&multiCameras>=2))return;
   if(screen!=="game"&&screen!=="pause")return;
   const together=allHands.length>=2&&now-allHands[0].t<400&&
     Math.hypot(allHands[0].palmX-allHands[1].palmX,
@@ -2676,7 +2726,12 @@ function pauseGestureTick(now){
 /* ================= calibração ================= */
 function updateCalibHint(){
   if(calibDone)return;
-  if(trackerState==="loading")
+  if(multiAtivo&&trackerState!=="loading"&&trackerState!=="failed")
+    $("calibHint").innerHTML=multiDescricao()+
+      "<br>Quem é <b>câmera</b> levanta <b>sua mão</b> aberta ao lado do corpo e segura pra travar"+
+      (multiCameras>=2?" (🔵 esquerda · 🔴 direita)":"")+
+      ". Quem é controle espera a sua vez.";
+  else if(trackerState==="loading")
     $("calibHint").innerHTML="📷 <b>Câmera ligada!</b> Carregando o rastreador da mão… "+
       "fica a uns 2 m, mão ao lado do corpo levantada ✋";
   else if(trackerState==="failed")
@@ -2687,23 +2742,30 @@ function updateCalibHint(){
       "ao lado do corpo.<br>É aí que fica o <b>centro da mira</b> — sem cruzar o tronco.";
 }
 function startCalib(){
-  calibSamples=[]; calibT=performance.now(); calibDone=false;
+  calibSamples=[]; calibSamples2=[[],[]]; calibT=performance.now(); calibDone=false;
   $("calibBar").style.width="0%"; $("startBtn").textContent=GAME.startLabel;
   show("calib");updateCalibHint();
   if(trackerState==="idle"||trackerState==="failed")ensureTracker();
 }
 function calibTick(now,fromLoop){
   if(calibDone)return;
-  if(!fromLoop&&handList[0])calibSamples.push({x:handList[0].rawX,y:handList[0].rawY});
+  if(!fromLoop){[0,1].forEach(i=>{if(handList[i])
+    calibSamples2[i].push({x:handList[i].rawX,y:handList[i].rawY});});
+    if(handList[0])calibSamples.push({x:handList[0].rawX,y:handList[0].rawY});}
   const p=clamp((now-calibT)/5000,0,1);
   $("calibBar").style.width=(p*100)+"%";
   if(p>=1){ calibDone=true;
-    if(calibSamples.length>12){
-      const s=calibSamples.slice(-90);
-      neutral={x:s.reduce((v,q)=>v+q.x,0)/s.length,
-               y:s.reduce((v,q)=>v+q.y,0)/s.length};
-      calibrated=true; toast("✅ Calibrado! Mão principal ao lado = centro da mira");
-    } else toast("Não vi sua mão principal — uso o centro padrão, sem problema");
+    let algumCalib=false;
+    [0,1].forEach(i=>{
+      const s=calibSamples2[i].slice(-90);
+      if(s.length>12){neutrals[i]={x:s.reduce((v,q)=>v+q.x,0)/s.length,
+               y:s.reduce((v,q)=>v+q.y,0)/s.length};algumCalib=true;}
+    });
+    neutral=neutrals[0];
+    if(algumCalib){calibrated=true;
+      toast(multiAtivo?"✅ Calibrado! Cada câmera com seu centro"
+                      :"✅ Calibrado! Mão principal ao lado = centro da mira");}
+    else toast("Não vi sua mão principal — uso o centro padrão, sem problema");
     $("calibHint").innerHTML="Pronto! ✋ mão <b>principal aberta sobre o botão</b> primeiro, depois <b>fecha ✊</b> pra começar — chegar fechado não clica, <b>nada passa sozinho</b>.";
     $("startBtn").textContent=GAME.startLabel+"!";
   }
@@ -2768,6 +2830,7 @@ function onPhoneTransportStatus(estado,detalhe){
   }
 }
 async function openPhoneLobby(isRetry){
+  multiDesliga();
   if(!isRetry)phoneSalaRetries=0;
   stopPhone();phoneMode=false;testMode=false;mode="1p";
   show("phone");
@@ -2803,12 +2866,86 @@ async function openPhoneLobby(isRetry){
 }
 function startPhoneMatch(){
   if(!phoneCtl)return;
+  multiDesliga();
   mode="1p";phoneMode=true;testMode=false;
   toast(GAME.phoneToast);
   newMatch();
 }
+/* ================= multi-misto-v1: ponte ================= */
+function multiDesliga(){
+  if(!multiAtivo)return;
+  multiAtivo=false;actionHeld=false;fistWas=false;
+  document.body.classList.remove("multi-on");
+  ["lensBtn","faceBtn","zoomBtn"].forEach(id=>{const b=$(id);if(b)b.style.display="";});
+  /* stream era da ponte (celular/composta): encerra junto, senao o
+     proximo modo solo herdaria a imagem dos celulares */
+  if(multiCameras>0&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;camOn=false;}
+  multiCameras=0;handList=[null,null];menuHand=null;
+  facing="user";camDeviceId=null;
+  const fb=$("faceBtn");if(fb)fb.textContent="Frontal";
+  if(window.RDMMulti&&RDMMulti.stop)try{RDMMulti.stop();}catch(e){}
+}
+function multiOnState(jogador,st){
+  const i=jogador-1;
+  if(i<0||i>1||!multiEhControle(i)||!st||!st.pointer)return;
+  multiPtr[i].x=clamp(st.pointer.x,0,1);
+  multiPtr[i].y=clamp(st.pointer.y,0,1);
+  multiPtr[i].at=performance.now();
+  /* so mira quem esta na vez; o controle do outro espera */
+  if(screen==="game"&&G.turn===i)setAim(st.pointer.x,st.pointer.y,"phone");
+}
+function multiOnShoot(jogador){
+  const i=jogador-1;
+  if(i<0||i>1||!multiEhControle(i))return;
+  audio();
+  /* botao do controle = toque solo: carrega / solta a tacada,
+     so na vez dele */
+  if(screen==="game"&&G.turn===i)actionTap("phone");
+}
+async function multiOnStart(info){
+  audio();
+  multiFontes=(info&&info.fontes)||["controle","controle"];
+  multiCameras=(info&&info.cameras)||0;
+  multiAtivo=true;testMode=false;phoneMode=false;
+  stopPhone();
+  if(window.RDMPhoneCamera&&RDMPhoneCamera.stop)
+    try{RDMPhoneCamera.stop();}catch(e){} /* camera solo nao intercepta */
+  mode=multiFontes[1]==="maquina"?"1p":"2p"; /* P2 maquina = normal */
+  
+  multiPtr.forEach(p=>{p.x=.5;p.y=.5;p.at=0;});
+  neutrals[0]={x:.5,y:.5};neutrals[1]={x:.5,y:.5};neutral=neutrals[0];
+  actionHeld=false;fistWas=false;
+  document.body.classList.add("multi-on");
+  /* lente/frontal/zoom sao da webcam local: no multi a imagem vem
+     da ponte, trocar aqui so baguncaria o espelho */
+  ["lensBtn","faceBtn","zoomBtn"].forEach(id=>{const b=$(id);if(b)b.style.display="none";});
+  MainLock.recalibrate(0);MainLock.recalibrate(1);
+  handList=[null,null];menuHand=null;prevHands=[null,null];
+  if(multiCameras>0){
+    /* 2 cameras = composta ja espelhada por metade (nao espelhar
+       de novo); 1 camera = stream direto, selfie normal */
+    facing=multiCameras>=2?"environment":"user";
+    camDeviceId=null;
+    $("setupTitle").textContent="👥 Multiplayer misto";
+    $("setupHint").innerHTML=multiDescricao()+
+      "<br>Quem é câmera levanta <b>sua mão</b> na calibração e segura pra travar.";
+    show("setup");
+    if(await startCamera()){if(multiAtivo)startCalib();}
+  }else{
+    /* controle+controle / controle+maquina: SEM camera nesta tela */
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    camOn=false;handList=[null,null];
+    toast("👥 "+multiDescricao()+" — sem câmera nesta tela!");
+    newMatch();
+  }
+  updateHUD();
+}
+window.SinucaMulti={descricao:multiDescricao,
+  state:()=>({ativo:multiAtivo,fontes:multiFontes.slice(),
+    cameras:multiCameras,mode,screen,turn:G.turn,phase:G.phase})};
 /* ================= partida / pausa / contagem ================= */
 function startTest(){
+  multiDesliga();
   testMode=true;phoneMode=false;
   toast(GAME.testToast);
   newMatch();
@@ -2853,11 +2990,11 @@ document.querySelectorAll("[data-act]").forEach(btn=>{
     else if(act==="phoneRetry"){ openPhoneLobby(); }
     else if(act==="phoneBack"){ closePhoneLobby(); show("menu"); }
     else if(act==="camera1"){
-      mode="1p";phoneMode=false;
+      multiDesliga();mode="1p";phoneMode=false;
       if(camOn)startCalib();
       else if(await startCamera(camDeviceId))startCalib();
     }
-    else if(act==="setup2"){ mode="2p"; show("setup"); }
+    else if(act==="setup2"){ multiDesliga();mode="2p"; show("setup"); }
     else if(act==="camera"){
       phoneMode=false;
       if(camOn){startCalib();}
@@ -2869,7 +3006,7 @@ document.querySelectorAll("[data-act]").forEach(btn=>{
       newMatch();
     }
     else if(act==="recalibHand"){
-      MainLock.recalibrate(0);
+      MainLock.recalibrate(0);MainLock.recalibrate(1);
       menuHand=null;menuTracker.reset();handList=[null,null];
       toast("Levanta a nova mão principal aberta e segura ✋");
     }
@@ -2927,7 +3064,11 @@ function loop(now){
   const dt=clamp(rawDt,0,.05);lastT=now;
   if(document.hidden){requestAnimationFrame(loop);return;}
   MainLock.prompt((camOn&&!testMode&&!phoneMode&&screen!=="count")
-    ?MainLock.statusText(0,[0],now,[""],screen==="game"?900:700)
+    ?(multiAtivo?(multiCameras>0
+        ?MainLock.statusText(multiEhCamera(G.turn)?G.turn:(multiCamSlots()[0]||0),
+          multiCamSlots(),now,["🔵 P1","🔴 P2"],screen==="game"?900:700)
+        :null)
+      :MainLock.statusText(0,[0],now,[""],screen==="game"?900:700))
     :null);
   menuTick(now);pauseGestureTick(now);
   if(screen==="calib")calibTick(now,true);
@@ -2945,5 +3086,10 @@ setTimeout(()=>ensureTracker(),800);
 loadThree(0);
 
 </script>
+<script>window.RDM_MULTI={slug:'sinuca',nome:'Sinuca',modo:'aim',acao:'TACAR',
+ onStart:info=>multiOnStart(info),
+ onState:(jogador,st)=>multiOnState(jogador,st),
+ onShoot:jogador=>multiOnShoot(jogador)};</script>
+<script src="https://462juvino.github.io/phone-multi-bridge.js?v=1"></script>
 <script src="https://462juvino.github.io/phone-camera-bridge.js?v=1" defer></script></body>
 </html>
