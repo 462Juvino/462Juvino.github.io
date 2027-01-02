@@ -13,7 +13,7 @@ var CDNS=["https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
  "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"];
 var peer=null,call=null,dataConn=null,remote=null,mode=false,sala="",waiters=[];
 function el(t,css,html){var e=document.createElement(t);if(css)e.style.cssText=css;if(html!=null)e.innerHTML=html;return e;}
-var css="#rdmCamBtn{position:fixed;right:8px;bottom:8px;z-index:99970;font:inherit;font-size:12px;font-weight:900;border:0;cursor:pointer;border-radius:999px;padding:6px 10px;background:rgba(190,24,93,.9);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.94;transition:opacity .3s,transform .3s}#rdmCamBtn.oculto{opacity:0;pointer-events:none;transform:translateY(8px)}"+
+var css="#rdmCamBtn{position:fixed;right:max(28px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));z-index:99970;font:inherit;font-size:clamp(13px,1.4vw,17px);font-weight:900;border:0;cursor:pointer;border-radius:999px;padding:9px 15px;white-space:nowrap;max-width:42vw;background:rgba(190,24,93,.9);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.94;transition:opacity .3s,transform .3s}#rdmCamBtn.oculto{opacity:0;pointer-events:none;transform:translateY(8px)}"+
 "#rdmCamLobby{position:fixed;inset:0;z-index:99995;display:none;place-items:center;background:rgba(10,4,18,.76);backdrop-filter:blur(3px);font-family:system-ui,sans-serif}"+
 "#rdmCamLobby.on{display:grid}#rdmCamCard{background:#1d1030;color:#fdf4ff;border:2px solid #f472b6;border-radius:24px;padding:20px;max-width:min(92vw,440px);max-height:94vh;overflow:auto;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5)}"+
 "#rdmCamCard h2{margin:0 0 8px;font-size:24px}#rdmCamCard p{line-height:1.45;color:#f5d0fe;margin:8px 0}"+

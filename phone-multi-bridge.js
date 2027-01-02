@@ -25,7 +25,7 @@ function novoJogador(i){return{idx:i,fonte:i===0?"controle":"controle",pronto:fa
 var J=[novoJogador(0),novoJogador(1)];
 var ativo=false,compCanvas=null,compCtx=null,compStream=null,compTimer=null,localStream=null;
 function el(t,css,html){var e=document.createElement(t);if(css)e.style.cssText=css;if(html!=null)e.innerHTML=html;return e;}
-var css="#rdmMultiBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:99970;font:inherit;font-size:12px;font-weight:900;border:0;cursor:pointer;border-radius:999px;padding:6px 12px;background:rgba(124,58,237,.92);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:opacity .3s}#rdmMultiBtn.oculto{opacity:0;pointer-events:none}"+
+var css="#rdmMultiBtn{position:fixed;left:calc(max(28px,env(safe-area-inset-left)) + 158px);bottom:max(28px,env(safe-area-inset-bottom));z-index:99970;font:inherit;font-size:clamp(13px,1.4vw,17px);font-weight:900;border:0;cursor:pointer;border-radius:999px;padding:9px 15px;white-space:nowrap;max-width:42vw;background:rgba(124,58,237,.92);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:opacity .3s}#rdmMultiBtn.oculto{opacity:0;pointer-events:none}@media(max-width:680px){#rdmMultiBtn{left:max(20px,env(safe-area-inset-left));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px)}}"+
 "#rdmMultiLobby{position:fixed;inset:0;z-index:99996;display:none;place-items:center;background:rgba(8,6,24,.78);backdrop-filter:blur(3px);font-family:system-ui,sans-serif}"+
 "#rdmMultiLobby.on{display:grid}#rdmMultiCard{background:#14102e;color:#f1efff;border:2px solid #a78bfa;border-radius:24px;padding:18px;width:min(96vw,760px);max-height:96vh;overflow:auto;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5)}"+
 "#rdmMultiCard h2{margin:0 0 4px;font-size:24px}#rdmMultiCard p{line-height:1.4;color:#c9c2f5;margin:6px 0}"+
@@ -281,7 +281,7 @@ function mount(){
   if(t&&t.id!=="rdmMultiBtn"&&/começar|comecar|iniciar|jogar|modo teste|ligar câmera|ligar camera|continuar|tô pronto|to pronto/i.test(t.textContent||""))
    setTimeout(hideBtn,350);},true);
  document.addEventListener("pointermove",function(e){
-  if(btnOculto&&e.clientX>innerWidth/2-70&&e.clientX<innerWidth/2+70&&e.clientY>innerHeight-56){
+  if(btnOculto&&e.clientX<340&&e.clientY>innerHeight-120){
    showBtn();setTimeout(function(){if(ativo)hideBtn();},4000);}},true);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
 setTimeout(mount,1200);
