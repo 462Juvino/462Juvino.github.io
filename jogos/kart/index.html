@@ -52,6 +52,9 @@ body.fallback #gl{display:none}body.fallback #cv{display:block}
 #mapBox{right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:6px;text-align:center}
 #minimap{display:block;width:118px;height:118px}
 #speedTag{font-family:"Baloo 2",cursive;font-size:19px;line-height:1.15}
+#p2Hud{top:calc(44px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:none;font-weight:900;font-size:13.5px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;border:2px solid rgba(251,113,133,.75)}
+#p2Hud.on{display:block}
+@media(max-width:560px){#p2Hud{font-size:12px;top:calc(104px + env(safe-area-inset-top,0px))}}
 @media(max-width:560px){#minimap{width:88px;height:88px}#posBig{font-size:32px}
   #itemIcon{font-size:30px}#timeBig{font-size:19px}}
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:26;
@@ -300,6 +303,7 @@ h1{letter-spacing:.01em;
     <div id="driftBar"><div id="driftFill"></div></div></div>
   <div class="hudbox" id="mapBox"><canvas id="minimap" width="236" height="236"></canvas>
     <div id="speedTag">0 km/h</div></div>
+  <div class="hudbox" id="p2Hud">🔴 P2</div>
 </div>
 <div id="banner"></div>
 <div id="prompt"></div>
@@ -326,7 +330,7 @@ h1{letter-spacing:.01em;
     <button class="btn small" data-act="ranking">🏅 Ranking</button>
     <button class="btn small" data-act="help">? Ajuda</button>
   </div>
-  <p class="sub" style="font-size:14px">📱 Apoia o celular, fica a uns 2 m e levanta a mão ✋ · 3 voltas · 8 carros · torcida da Família Batistas · drift com mini-turbo 🌀</p>
+  <p class="sub" style="font-size:14px">📱 Apoia o celular, fica a uns 2 m e levanta a mão ✋ · 3 voltas · 8 carros · torcida da Família Batistas · drift com mini-turbo 🌀<br>👥 Botão <b>2P celular</b> embaixo: 2 jogadores, cada um no seu celular (controle ou câmera)</p>
 </section>
 
 <section class="screen" id="scr-char">
@@ -573,7 +577,7 @@ function newRace(diff,rng,playerId){
     var slot=i===0?GRID_SIZE-1:i-1;
     var row=Math.floor(slot/2), col=slot%2;
     return {idx:i,charId:d.id,name:d.name,short:d.short,emoji:d.emoji,car:d.car,color:d.color,css:d.css,
-      isPlayer:i===0,prog:-8-row*8,lat:col?3.2:-3.2,latVel:0,speed:0,steerVis:0,
+      isPlayer:i===0,isHuman2:false,prog:-8-row*8,lat:col?3.2:-3.2,latVel:0,speed:0,steerVis:0,
       lap:1,finished:false,finishTime:0,item:null,itemAt:0,spinT:0,spinDur:0,spinDir:1,spinAngle:0,recoverT:0,turboT:0,
       driftT:0,driftDir:0,driftCharge:0,offroad:false,skill:i===0?1:skill*(0.96+rng()*0.07),
       aiLat:(rng()*2-1)*3.5,aiLatT:rng()*4,tagName:null,tagPhoto:null,tagUntil:0,
@@ -754,7 +758,7 @@ function aiInput(st,r,dt,rng){
   }
   return {steer:steer,accel:accel,brake:brake};
 }
-function step(st,dt,input,rng){
+function step(st,dt,input,rng,input2){
   rng=rng||Math.random;
   st.events.length=0;
   if(st.phase==='count'){
@@ -771,7 +775,7 @@ function step(st,dt,input,rng){
   var i,r;
   for(i=0;i<st.racers.length;i++){r=st.racers[i];
     if(r.finished){r.speed=Math.max(0,r.speed-8*dt);r.prog+=r.speed*dt;continue;}
-    stepKart(st,r,dt,r.isPlayer?input:aiInput(st,r,dt,rng));
+    stepKart(st,r,dt,r.isPlayer?input:((r.isHuman2&&input2)?input2:aiInput(st,r,dt,rng)));
   }
   /* empurrão kart x kart */
   for(i=0;i<st.racers.length;i++)for(var j=i+1;j<st.racers.length;j++){
@@ -845,9 +849,14 @@ function step(st,dt,input,rng){
     }
   }
   places(st);
-  if(st.racers[0].finished&&st.phase==='race'){
-    st.phase='end';
-    st.events.push({type:'raceEnd',place:st.racers[0].place});
+  if(st.phase==='race'&&st.racers[0].finished){
+    var h2=null;
+    for(i=0;i<st.racers.length;i++)if(st.racers[i].isHuman2)h2=st.racers[i];
+    /* 2P: espera o P2 terminar (teto 20s depois do P1) */
+    if(!h2||h2.finished||st.time-st.racers[0].finishTime>20){
+      st.phase='end';
+      st.events.push({type:'raceEnd',place:st.racers[0].place});
+    }
   }
   return st.events;
 }
@@ -857,7 +866,7 @@ function tagOpponent(st,user,dur){
      flutuante (foto/nome por cima); charId/name/short do Batistas ficam
      intactos e voltam sozinhos quando a tag expira — roster não se perde */
   var pl=st.racers[0],best=null,bd=1e9;
-  st.racers.forEach(function(r){if(r.isPlayer)return;
+  st.racers.forEach(function(r){if(r.isPlayer||r.isHuman2)return;
     var d=Math.abs(r.prog-pl.prog); if(d<bd){bd=d;best=r;}});
   if(best){best.tagName=user&&user.name||'Alguém';
     best.tagPhoto=user&&user.photo||null;
@@ -1668,22 +1677,55 @@ function onHands(res){
     let label=(res.multiHandedness&&res.multiHandedness[i])?res.multiHandedness[i].label:null;
     if(label!=="Left"&&label!=="Right")label=read.cx<.5?"Left":"Right";
     raw.push({label,palmX:read.cx,palmY:read.cy,open:handOpenness(lm),
-      palmSize:read.palmSize,fistMenu:read.fist,openMenu:read.open});
+      palmSize:read.palmSize,fistMenu:read.fist,openMenu:read.open,
+      /* rawX = x na imagem que o rastreador viu (antes do espelho):
+         na imagem composta da ponte, metade esquerda=🔵 P1, direita=🔴 P2 */
+      rawX:facing==="user"?1-read.cx:read.cx});
   });
-  /* mão principal travada: outra mão não rouba o volante/cursor */
-  const cands=raw.map(h=>({label:h.label,x:h.palmX,y:h.palmY,palm:h.palmSize,
-    open:h.openMenu,raw:h}));
-  const asg=MainLock.assign(cands,[0],now,screen!=="count");
-  handList=[asg.bySlot[0]?asg.bySlot[0].raw:null];
-  allHands=raw.map(h=>({palmX:h.palmX,palmY:h.palmY,t:now,label:h.label}));
-  if(handList[0]){
+  const p1Cam=!!(multi&&multi.fontes[0]!=="controle");
+  const p2Cam=!!(multi&&multi.fontes[1]==="camera");
+  if(multi&&multi.cameras>=2){
+    /* composta: 1 mão de cada metade, sem MainLock roubar identidade;
+       palmX vira coordenada local da metade (0..1), centro=.5 */
+    const left=raw.filter(h=>h.rawX<.5).sort((a,b)=>b.palmSize-a.palmSize)[0]||null;
+    const right=raw.filter(h=>h.rawX>=.5).sort((a,b)=>b.palmSize-a.palmSize)[0]||null;
+    const loc=(h,off)=>h?Object.assign({},h,{palmX:clamp((h.rawX-off)*2,0,1)}):null;
+    handList=[loc(left,0)];
+    multiCamHands=[handList[0],loc(right,.5)];
+    allHands=handList[0]?[{palmX:handList[0].palmX,palmY:handList[0].palmY,t:now,label:left.label}]:[];
+    if(right)p2HandAt=now;
+  }else if(p2Cam&&!p1Cam){
+    /* a única câmera é a do P2 (stream direto): mão dele não vira P1 */
+    const h=raw.slice().sort((a,b)=>b.palmSize-a.palmSize)[0]||null;
+    handList=[null];allHands=[];multiCamHands=[null,h];
+    if(h)p2HandAt=now;
+  }else{
+    /* solo / 1 câmera do P1: mão principal travada, volante atual */
+    const cands=raw.map(h=>({label:h.label,x:h.palmX,y:h.palmY,palm:h.palmSize,
+      open:h.openMenu,raw:h}));
+    const asg=MainLock.assign(cands,[0],now,screen!=="count");
+    handList=[asg.bySlot[0]?asg.bySlot[0].raw:null];
+    allHands=raw.map(h=>({palmX:h.palmX,palmY:h.palmY,t:now,label:h.label}));
+    multiCamHands=[handList[0],null];
+  }
+  if(handList[0]&&(!multi||p1Cam)){
     lastHandAt=now;menuHand=handList[0];menuHandAt=now;
     menuTracker.push(handList[0].palmX,handList[0].palmY,now);
     const fist=handList[0].open<1.18;
     if(fist&&!fistWas&&screen==="game")itemQueued=true;
     fistWas=fist;
   }else{menuHand=null;fistWas=false;}
-  $("camTag").textContent=handList[0]?(handList[0].open<1.18?"✊ mão fechada":"✋ mão no volante")
+  if(p2Cam){
+    const h2=multiCamHands[1];
+    const fist2=!!(h2&&h2.open<1.18);
+    if(fist2&&!p2FistWas&&screen==="game")multiItemQueued[1]=true;
+    p2FistWas=fist2;
+  }else p2FistWas=false;
+  $("camTag").textContent=(multi&&multi.cameras>=2)
+    ?("🔵 P1 "+(handList[0]?"✋":"…")+" · 🔴 P2 "+(multiCamHands[1]?"✋":"…"))
+    :(p2Cam&&!p1Cam)
+    ?(multiCamHands[1]?"🔴 P2 ✋ mão no volante":"🔴 P2 ✋ levanta a mão…")
+    :handList[0]?(handList[0].open<1.18?"✊ mão fechada":"✋ mão no volante")
     :MainLock.locked(0)?"✋ procurando a mão principal…":"✋ levanta a mão principal…";
   if(screen==="calib")calibTick(now);
 }
@@ -1799,7 +1841,7 @@ function menuTick(now){
 }
 /* pausa 🙏 mãos juntas no peito */
 function pauseGestureTick(now){
-  if(!camOn||phoneMode||testMode)return;
+  if(!camOn||phoneMode||testMode||multi)return;
   if(screen!=="game"&&screen!=="pause")return;
   const together=allHands.length>=2&&now-allHands[0].t<400&&
     Math.hypot(allHands[0].palmX-allHands[1].palmX,
@@ -1845,15 +1887,103 @@ function phoneInput(){
   return{steer:clamp(phoneSteer,-1,1),
     accel:phoneBrake>0?0:(phoneGas>0?1:.28),brake:clamp(phoneBrake,0,1)};
 }
+/* KART-MULTI-2P v1 — piloto multiplayer misto (ponte phone-multi-bridge).
+   P1/P2 cada um com sua fonte: controle (volante celular), câmera do
+   celular ou webcam (P1); P2 pode ser máquina. P2 humano dirige o
+   kart rival racers[1] de verdade (sem IA dele). 2 câmeras = imagem
+   composta da ponte (🔵 esquerda, 🔴 direita): lê 1 mão de cada metade.
+   1 câmera só = stream direto, volante de mãos atual intacto. */
+let multi=null;
+let multiCtl=[null,null];
+let multiItemQueued=[false,false];
+let multiCamHands=[null,null];
+let p2HandAt=0,p2FistWas=false;
+function multiCtlInput(j,now){
+  const c=multiCtl[j-1];
+  if(!c||now-c.at>2000)return{steer:c?c.steer:0,accel:.28,brake:0,lost:true};
+  return{steer:clamp(c.steer,-1,1),accel:c.brake>0?0:(c.gas>0?1:.28),
+    brake:clamp(c.brake,0,1)};
+}
+function multiHandInput(h,age){
+  if(!h||age>700)return{steer:0,accel:.55,brake:0,lost:true};
+  let steer=clamp((h.palmX-.5)/.24,-1,1);
+  if(Math.abs(steer)<.08)steer=0;
+  const dy=.5-h.palmY;
+  const accel=dy>.05?clamp(.65+dy*2.2,0,1):.62;
+  const brake=dy<-.13?clamp((-dy-.13)*4.5,0,1):0;
+  return{steer,accel:brake?0:accel,brake};
+}
+function multiInputFor(j,now){
+  const fonte=multi.fontes[j-1];
+  if(fonte==="controle")return multiCtlInput(j,now);
+  if(j===1)return cameraInput(now); /* volante de mãos atual */
+  return multiHandInput(multiCamHands[1],now-p2HandAt);
+}
+function multiOnState(jogador,st){
+  const pl=(st&&st.payload)||{};
+  const prev=multiCtl[jogador-1]||{steer:0,itemSeq:null};
+  const c={steer:prev.steer||0,gas:0,brake:0,itemSeq:prev.itemSeq,at:performance.now()};
+  if(typeof pl.kartSteer==="number"){
+    c.steer=clamp(pl.kartSteer,-1,1);
+    c.gas=pl.kartGas?1:0;c.brake=pl.kartBrake?1:0;
+    if(typeof pl.kartItemSeq==="number"){
+      if(prev.itemSeq!==null&&pl.kartItemSeq>prev.itemSeq&&screen==="game"){
+        audio();multiItemQueued[jogador-1]=true;}
+      c.itemSeq=pl.kartItemSeq;
+    }
+  }else if(st&&st.pointer){
+    c.steer=clamp((st.pointer.x-.5)*2,-1,1);c.gas=1;
+  }
+  multiCtl[jogador-1]=c;
+}
+function multiStopBridge(){
+  /* voltar ao solo: desliga a ponte pra câmera/controle solo não
+     herdarem a imagem composta nem as salas do 2P */
+  try{if(window.RDMMulti&&window.RDMMulti._test.state().ativo)
+    window.RDMMulti.stop();}catch(e){}
+  multi=null;
+}
+function multiOnShoot(jogador){
+  if(screen==="game"){audio();multiItemQueued[jogador-1]=true;}
+}
+async function multiOnStart(info){
+  audio();
+  const fontes=info.fontes,cameras=info.cameras||0;
+  if(cameras>0){
+    /* stream fresco da ponte: composta (2 câmeras) ou direto (1) */
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;camOn=false;}
+    const ok=await startCamera();
+    if(!ok){toast("📷 A câmera do multiplayer não abriu — toca em 👥 2P e tenta de novo");return;}
+  }else if(stream){
+    stream.getTracks().forEach(t=>t.stop());stream=null;camOn=false;
+  }
+  neutral={x:.5,y:.5};calibrated=false;
+  multiCamHands=[null,null];p2HandAt=0;p2FistWas=false;
+  multiItemQueued=[false,false];
+  startRace(fontes[0]==="controle"?"phone":"camera",{fontes:fontes,cameras:cameras});
+  if(cameras>=2)toast("👥 2 câmeras: 🔵 P1 esquerda · 🔴 P2 direita · 1 mão cada, mão alta acelera, ✊ item");
+  else if(fontes[1]==="camera")toast("👥 🔴 P2 na câmera dele: mão vira o kart, alta acelera, ✊ item");
+  else if(fontes[1]!=="maquina")toast("👥 🔴 P2 no controle: gira o celular, pedais na tela dele");
+}
 function playerInput(now){
+  if(multi)return multiInputFor(1,now);
   if(phoneMode)return phoneInput();
   if(testMode)return testInput();
   return cameraInput(now);
 }
 /* ================= corrida ================= */
-function startRace(mode){
+function startRace(mode,multiInfo){
   raceMode=mode;testMode=mode==="test";phoneMode=mode==="phone";
+  if(!multiInfo&&multi)multiStopBridge();
+  multi=multiInfo||null;
   race=K.newRace(diff,Math.random,selectedCharId());lastCountShown=99;confetti=[];
+  if(multi&&multi.fontes[1]!=="maquina"){
+    /* P2 humano assume o kart rival racers[1]: sem IA, skill cheia */
+    const p2=race.racers[1];
+    p2.isHuman2=true;p2.skill=1;
+    p2.tagName="🔴 P2 "+p2.short;p2.tagPhoto=null;p2.tagUntil=1e9;
+  }
+  $("p2Hud").classList.toggle("on",!!(multi&&multi.fontes[1]!=="maquina"));
   show("count");
   if(mode==="test")toast("⌨️ Setas/WASD dirigem · espaço usa item · P pausa");
   if(mode==="phone")toast("📱 Celular deitado: gira o volante · pedais na tela dele!");
@@ -1875,7 +2005,7 @@ function endRace(){
     const tagged=r.tagName&&race.time<r.tagUntil;
     const photo=tagged&&r.tagPhoto?r.tagPhoto:CHAR_ART[r.charId];
     const tag='<img class="tagphoto" src="'+String(photo).replace(/"/g,"")+'" onerror="this.remove()">'+
-      (tagged?escapeHtml(r.tagName)+' <small>(kart de '+escapeHtml(r.short)+')</small>'
+      (tagged?escapeHtml(r.tagName)+' <small>'+(r.isHuman2?'(jogador 2)':'(kart de '+escapeHtml(r.short)+')')+'</small>'
              :escapeHtml(r.name)+(r.isPlayer?' <small>(você)</small>':''));
     return '<tr class="'+(r.isPlayer?"me":"")+'"><td>'+r.place+'º</td><td>'+
       '<span style="color:'+r.css+'">●</span> '+tag+'</td><td>'+
@@ -1908,6 +2038,12 @@ function handleEvents(evs){
     else if(ev.type==="wallBlock"&&ev.who===0){sfx.hit();shakeT=.5;toast("🧱 Bateu na parede!");}
     else if(ev.type==="lap"&&ev.who===0){sfx.lap();
       banner(ev.lap>=K.LAPS?"ÚLTIMA VOLTA!":"Volta "+ev.lap+"/"+K.LAPS,1300);}
+    else if(ev.type==="item"&&race.racers[ev.who]&&race.racers[ev.who].isHuman2)
+      toast("🔴 P2 pegou "+K.ITEMS[ev.item].icon+" "+K.ITEMS[ev.item].label);
+    else if(ev.type==="lap"&&race.racers[ev.who]&&race.racers[ev.who].isHuman2)
+      toast("🔴 P2 volta "+ev.lap+"/"+K.LAPS);
+    else if(ev.type==="finish"&&race.racers[ev.who]&&race.racers[ev.who].isHuman2)
+      toast("🏁 🔴 P2 terminou em "+race.racers[ev.who].place+"º!");
     else if(ev.type==="raceEnd")setTimeout(endRace,1400);
   }
 }
@@ -1915,7 +2051,12 @@ function stepRace(dt,now){
   if(!race||(screen!=="game"&&screen!=="count"))return;
   if(itemQueued){itemQueued=false;
     if(screen==="game"&&race.racers[0].item)K.useItem(race,race.racers[0]);}
-  const evs=K.step(race,dt,playerInput(now)).slice();
+  if(multi&&screen==="game")for(let j=0;j<2;j++)if(multiItemQueued[j]){
+    multiItemQueued[j]=false;
+    const r=j===0?race.racers[0]:race.racers[1];
+    if(r&&r.item)K.useItem(race,r);}
+  const evs=K.step(race,dt,playerInput(now),Math.random,
+    (multi&&multi.fontes[1]!=="maquina")?multiInputFor(2,now):null).slice();
   handleEvents(evs);
   if(screen==="count"&&race.phase==="count"){
     const n=Math.ceil(race.countT);
@@ -1936,12 +2077,27 @@ function updateHUD(now){
   $("driftFill").style.width=Math.round(p.driftCharge*100)+"%";
   $("speedTag").textContent=Math.round(p.speed*3.6)+" km/h"+(p.turboT>0?" 🚀":"");
   drawMinimap();
+  if(multi&&race.racers[1]&&race.racers[1].isHuman2){
+    const p2=race.racers[1],gap=p2.prog-p.prog;
+    const onde=Math.abs(gap)<=3?(p2.lat>p.lat?"▶ do lado":"◀ do lado"):
+      gap>0?"▲ "+Math.round(gap)+"m à frente":"▼ "+Math.round(-gap)+"m atrás";
+    $("p2Hud").textContent="🔴 P2 "+p2.place+"º · volta "+p2.lap+"/"+K.LAPS+
+      " · "+onde+(p2.item?" · "+K.ITEMS[p2.item].icon:"")+(p2.finished?" · 🏁":"");
+  }
   const prompt=$("prompt");
   let txt=null;
   if(race.rainT>0)txt="🌧️ Chuva! Pista escorregadia";
   else if(screen==="game"&&!testMode&&!phoneMode&&camOn&&now-lastHandAt>900)
     txt="✋ Mão principal sumiu — levanta a mesma mão";
-  else if(screen==="game"&&phoneMode&&!phoneConnected)
+  else if(screen==="game"&&multi&&multi.fontes[0]==="controle"&&
+      (!multiCtl[0]||now-multiCtl[0].at>2500))
+    txt="🔵 P1: controle sem sinal — confere o celular 📱";
+  else if(screen==="game"&&multi&&multi.fontes[1]==="camera"&&now-p2HandAt>1400)
+    txt="🔴 P2: levanta a mão pra câmera dele ✋";
+  else if(screen==="game"&&multi&&multi.fontes[1]==="controle"&&
+      (!multiCtl[1]||now-multiCtl[1].at>2500))
+    txt="🔴 P2: controle sem sinal — confere o celular dele 📱";
+  else if(screen==="game"&&!multi&&phoneMode&&!phoneConnected)
     txt="📱 Celular desconectou — reconecta lá";
   prompt.style.display=txt?"block":"none";
   if(txt)prompt.textContent=txt;
@@ -1961,9 +2117,10 @@ function drawMinimap(){
   ctx.strokeStyle="#3a4a5a";ctx.lineWidth=9;ctx.stroke();
   for(const r of race.racers){
     const tp=K.trackPoint(r.prog,r.lat);
-    ctx.beginPath();ctx.arc(px(tp.x),pz(tp.z),r.isPlayer?8:5.5,0,7);
+    ctx.beginPath();ctx.arc(px(tp.x),pz(tp.z),(r.isPlayer||r.isHuman2)?8:5.5,0,7);
     ctx.fillStyle=r.css;ctx.fill();
-    ctx.lineWidth=2.5;ctx.strokeStyle=r.isPlayer?"#fff":"rgba(0,0,0,.35)";ctx.stroke();
+    ctx.lineWidth=r.isHuman2?3.5:2.5;
+    ctx.strokeStyle=r.isHuman2?"#fb7185":r.isPlayer?"#fff":"rgba(0,0,0,.35)";ctx.stroke();
   }
 }
 function spawnConfetti(n){
@@ -2090,12 +2247,13 @@ document.querySelectorAll("[data-act]").forEach(el=>{
   el.addEventListener("click",async()=>{
     const act=el.dataset.act;sfx.click();audio();
     if(act==="camera"){
+      multiStopBridge();
       testMode=false;phoneMode=false;
       /* getUserMedia direto neste clique, sem await antes */
       const okP=startCamera(camDeviceId);
       if(await okP)startCalib();
     }
-    else if(act==="phone")openPhoneLobby(false);
+    else if(act==="phone"){multiStopBridge();openPhoneLobby(false);}
     else if(act==="phoneStart"){if(phoneConnected)startRace("phone");}
     else if(act==="phoneRetry")openPhoneLobby(false);
     else if(act==="phoneCalib"){phoneCenterBeta=null;phoneCenterGamma=null;
@@ -2108,8 +2266,9 @@ document.querySelectorAll("[data-act]").forEach(el=>{
     else if(act==="back")goBack();
     else if(act==="menu"){show("menu");}
     else if(act==="resume")resumeGame();
-    else if(act==="restart")startRace(raceMode);
-    else if(act==="recalib"){if(camOn)startCalib();else toast("Liga a câmera primeiro 📷");}
+    else if(act==="restart")startRace(raceMode,multi||undefined);
+    else if(act==="recalib"){if(multi)toast("👥 No 2P o centro é o meio da imagem — sem calibração");
+      else if(camOn)startCalib();else toast("Liga a câmera primeiro 📷");}
     else if(act==="recalibHand"){MainLock.recalibrate(0);menuHand=null;
       menuTracker.reset();handList=[null];
       toast("Levanta a nova mão principal aberta e segura ✋");show("menu");}
@@ -3554,7 +3713,13 @@ function render3D(dt,now){
     while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
     camYaw+=dy*Math.min(1,dt*5.2);}
   const portrait=camera3.aspect<1;
-  const camDist=portrait?13.2:11.4, camH=portrait?6.4:5.3;
+  let camDist=portrait?13.2:11.4, camH=portrait?6.4:5.3;
+  /* 2P: câmera segue o P1, mas afasta/sobe e mira entre os dois
+     quando o P2 está perto (mesma tela, ninguém some do quadro) */
+  const p2r=(multi&&race.racers[1]&&race.racers[1].isHuman2)?race.racers[1]:null;
+  const p2gap=p2r?p2r.prog-p.prog:0;
+  const p2near=p2r?clamp(1-Math.abs(p2gap)/30,0,1):0;
+  camDist+=p2near*5.5;camH+=p2near*2.2;
   const fx=Math.sin(camYaw),fz=Math.cos(camYaw);
   shakeT=Math.max(0,shakeT-dt);
   const sh=shakeT>0?(Math.random()-.5)*shakeT*1.6:0;
@@ -3562,7 +3727,9 @@ function render3D(dt,now){
   if(!camPos||dt===0)camPos=targetPos.clone();
   else camPos.lerp(targetPos,Math.min(1,dt*6.5));
   camera3.position.copy(camPos);
-  camera3.lookAt(pp0.cx+pp0.tx*12,1.35,pp0.cz+pp0.tz*12);
+  if(p2near>0){const look=K.trackPoint(p.prog+12+clamp(p2gap,-24,24)*.38*p2near,0);
+    camera3.lookAt(look.x,1.35,look.z);}
+  else camera3.lookAt(pp0.cx+pp0.tx*12,1.35,pp0.cz+pp0.tz*12);
   camera3.rotation.z+= -p.steerVis*.03-(p.driftT>0?p.driftDir*.035:0);
   const targetFov=64+clamp(p.speed-24,0,22)*.55+(p.turboT>0?4:0);
   camera3.fov+=(targetFov-camera3.fov)*Math.min(1,dt*5+.08);
@@ -3786,7 +3953,8 @@ let lastT=performance.now();
 function loop(now){
   if(document.hidden){lastT=now;requestAnimationFrame(loop);return;}
   const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
-  MainLock.prompt((camOn&&!testMode&&!phoneMode&&screen!=="count")
+  MainLock.prompt((camOn&&!testMode&&!phoneMode&&screen!=="count"&&
+      !(multi&&(multi.cameras>=2||multi.fontes[0]==="controle")))
     ?MainLock.statusText(0,[0],now,["🏎️ Você"],screen==="game"?900:700)
     :null);
   menuTick(now);pauseGestureTick(now);
@@ -3806,5 +3974,13 @@ requestAnimationFrame(loop);
 setTimeout(()=>ensureTracker(),800);
 </script>
 
+<script>
+/* KART-MULTI-2P v1: config da ponte compartilhada (lobby 👥 2P) */
+window.RDM_MULTI={slug:'kart',nome:'Kart Capivara',acao:'ITEM',
+  onStart:function(info){multiOnStart(info);},
+  onState:function(jogador,st){multiOnState(jogador,st);},
+  onShoot:function(jogador){multiOnShoot(jogador);}};
+</script>
+<script src="https://462juvino.github.io/phone-multi-bridge.js?v=1" defer></script>
 <script src="https://462juvino.github.io/phone-camera-bridge.js?v=1" defer></script></body>
 </html>
