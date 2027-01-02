@@ -525,10 +525,11 @@ h1{letter-spacing:.01em;
     <h2>📱 Celular é o volante</h2>
     <p class="hint">1️⃣ Escaneia o QR com o celular (ou abre
       <b>462juvino.github.io/controle-celular.html</b> e digita o código)<br>
-      2️⃣ No celular, toca em <b>Ativar sensor</b> e <b>Calibrar centro</b> segurando reto<br>
-      3️⃣ <b>Gira o celular</b> como volante pra virar · inclina pra frente acelera,
-      pra trás freia · botão grande <b>usa o item</b> 🎁<br>
-      Sem sensor? Arrasta o dedo no pad: esquerda/direita vira, cima acelera.</p>
+      2️⃣ No celular, toca em <b>Ativar sensor</b>, <b>deita na horizontal</b>
+      e toca em <b>Calibrar volante reto</b> segurando reto<br>
+      3️⃣ <b>Gira o celular</b> como volante pra virar (esquerda/direita) ·
+      pedais <b>ACELERAR</b> e <b>FREAR</b> na tela dele · botão <b>ITEM</b> 🎁<br>
+      Não precisa apontar pra TV. Sem sensor? Botões ◀ ▶ viram o kart.</p>
     <img id="phoneQr" alt="QR pra abrir o controle no celular">
     <div id="phoneCode">······</div>
     <div id="phonePreview" aria-hidden="true"><div id="phoneDot"></div></div>
@@ -1516,7 +1517,7 @@ let camStarting=null, trackerState="idle", trackerPromise=null, camErrorKind="";
 let neutral={x:.5,y:.5}, calibrated=false, calibSamples=[], calibT=0;
 let handList=[null], allHands=[], lastHandAt=0, hoverBtn=null;
 let menuHand=null, menuHandAt=0, handsTogetherSince=0, pauseGestureAt=0;
-let muted=false, AC=null, engineOsc=null, engineGain=null, masterGain=null, noiseBuf=null, skidGain=null, musicTimer=null, musicStep=0;
+let muted=false, AC=null, engineOsc=null, engineGain=null, masterGain=null, noiseBuf=null, skidGain=null, musicTimer=null, musicStep=0, enginePrev={speed:0,gear:0,t:0};
 let race=null, raceMode="camera", lastCountShown=99, shakeT=0, confetti=[];
 const keys={}, touchIn={steer:0,gas:0,brake:0};
 let fistWas=false, itemQueued=false;
@@ -1654,15 +1655,39 @@ function engineSound(speed,on){if(muted||!master())on=false;
     const bp=AC.createBiquadFilter();bp.type="bandpass";bp.frequency.value=1100;bp.Q.value=1.1;
     skidGain=AC.createGain();skidGain.gain.value=0;
     src.connect(bp).connect(skidGain).connect(masterGain);src.start();
+    /* escape: ruido grave pulsando com o RPM + vento da velocidade */
+    const exSrc=AC.createBufferSource();exSrc.buffer=noiseBuf;exSrc.loop=true;
+    exSrc.playbackRate.value=.7;
+    const exF=AC.createBiquadFilter();exF.type="lowpass";exF.frequency.value=340;exF.Q.value=1.4;
+    const exG=AC.createGain();exG.gain.value=0;
+    exSrc.connect(exF).connect(exG).connect(masterGain);exSrc.start();
+    const wSrc=AC.createBufferSource();wSrc.buffer=noiseBuf;wSrc.loop=true;
+    wSrc.playbackRate.value=1.7;
+    const wF=AC.createBiquadFilter();wF.type="bandpass";wF.frequency.value=900;wF.Q.value=.6;
+    const wG=AC.createGain();wG.gain.value=0;
+    wSrc.connect(wF).connect(wG).connect(masterGain);wSrc.start();
+    engineOsc.exF=exF;engineOsc.exG=exG;engineOsc.wF=wF;engineOsc.wG=wG;
     startMusic();
   }
   if(engineOsc){
     const gear=Math.min(4,Math.floor(speed/9));
-    const rpm=62+((speed-gear*9)/9)*95+gear*7;
+    const nowA=AC.currentTime;
+    const accel=enginePrev.t?clamp((speed-enginePrev.speed)/Math.max(.016,nowA-enginePrev.t),-14,14):0;
+    const shifted=gear!==enginePrev.gear&&on&&speed>2;
+    enginePrev={speed:speed,gear:gear,t:nowA};
+    const load=clamp(.55+accel*.09,0,1.25);
+    const rpm=(58+((speed-gear*9)/9)*102+gear*6)*(shifted?.82:1);
     ["sawtooth","square","triangle"].forEach(k=>{
       const e=engineOsc[k];if(e)e.o.frequency.setTargetAtTime(rpm*e.mult,AC.currentTime,.045);});
-    engineOsc.f.frequency.setTargetAtTime(420+speed*26,AC.currentTime,.08);
-    engineGain.gain.setTargetAtTime(on?.020+Math.min(.026,speed*.00075):0,AC.currentTime,.09);
+    engineOsc.f.frequency.setTargetAtTime(380+speed*30+load*260,AC.currentTime,.07);
+    engineOsc.f.Q.setTargetAtTime(1.2+load*1.6,AC.currentTime,.1);
+    engineGain.gain.setTargetAtTime(on?.026+Math.min(.03,speed*.0008)+load*.012:0,AC.currentTime,.08);
+    if(engineOsc.exG){
+      engineOsc.exF.frequency.setTargetAtTime(240+rpm*2.6,AC.currentTime,.06);
+      engineOsc.exG.gain.setTargetAtTime(on?.012+load*.02+speed*.00045:0,AC.currentTime,.07);
+      engineOsc.wF.frequency.setTargetAtTime(650+speed*38,AC.currentTime,.12);
+      engineOsc.wG.gain.setTargetAtTime(on?Math.min(.028,Math.max(0,speed-9)*.0011):0,AC.currentTime,.15);
+    }
     const p=race&&race.racers[0];
     const skid=on&&p&&(p.driftT>0||p.spinT>0||(p.offroad&&p.speed>14))?.045:0;
     if(skidGain)skidGain.gain.setTargetAtTime(skid,AC.currentTime,.06);
@@ -1997,8 +2022,10 @@ function testInput(){
   return{steer:clamp(steer,-1,1),accel:brake?0:(gas?1:.62),brake:clamp(brake,0,1)};
 }
 function phoneInput(){
+  /* pedais na tela do celular: ACELERAR segura = gas total,
+     soltar = desacelera suave, FREAR = freio (drift com virar forte) */
   return{steer:clamp(phoneSteer,-1,1),
-    accel:phoneBrake>0?0:clamp(.62+phoneGas*.6,0,1),brake:clamp(phoneBrake,0,1)};
+    accel:phoneBrake>0?0:(phoneGas>0?1:.28),brake:clamp(phoneBrake,0,1)};
 }
 function playerInput(now){
   if(phoneMode)return phoneInput();
@@ -2011,7 +2038,7 @@ function startRace(mode){
   race=K.newRace(diff,Math.random,selectedCharId());lastCountShown=99;confetti=[];
   show("count");
   if(mode==="test")toast("⌨️ Setas/WASD dirigem · espaço usa item · P pausa");
-  if(mode==="phone")toast("📱 Gira o celular como volante!");
+  if(mode==="phone")toast("📱 Celular deitado: gira o volante · pedais na tela dele!");
   if(mode==="camera")toast("✋ Mão esquerda/direita vira · alta acelera · ✊ item");
   buildRace3D();
   if(typeof flushPendingLive==="function")setTimeout(flushPendingLive,4200);
@@ -2140,7 +2167,7 @@ const PHONE_PEERJS_CDNS=[
   "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"];
 const PHONE_CONTROL_URL="https://462juvino.github.io/controle-celular.html";
 let phoneCtl=null,phoneTransport=null,phoneConnected=false,phoneSalaRetries=0;
-let phoneSteer=0,phoneGas=0,phoneBrake=0;
+let phoneSteer=0,phoneGas=0,phoneBrake=0,phoneItemSeq=null;
 let phoneCenterBeta=null,phoneCenterGamma=null;
 function loadPeerJS(i){
   return new Promise((resolve,reject)=>{
@@ -2161,7 +2188,7 @@ function phoneStatus(msg,cls){
 function stopPhone(){
   if(phoneCtl){try{phoneCtl.stop();}catch(e){}phoneCtl=null;}
   if(phoneTransport){try{phoneTransport.close();}catch(e){}phoneTransport=null;}
-  phoneConnected=false;phoneSteer=0;phoneGas=0;phoneBrake=0;
+  phoneConnected=false;phoneSteer=0;phoneGas=0;phoneBrake=0;phoneItemSeq=null;
 }
 function closePhoneLobby(){stopPhone();phoneMode=false;}
 function onPhoneTransportStatus(estado,detalhe){
@@ -2213,9 +2240,19 @@ async function openPhoneLobby(isRetry){
     onShoot:()=>{audio();if(screen==="game")itemQueued=true;},
     onState:st=>{
       const pl=st.payload||{};
-      if(typeof pl.beta==="number"&&typeof pl.gamma==="number"){
+      if(typeof pl.kartSteer==="number"){
+        /* controle novo: celular deitado girando como volante +
+           pedais ACELERAR/FREAR e botão ITEM na tela dele */
+        phoneSteer=clamp(pl.kartSteer,-1,1);
+        phoneGas=pl.kartGas?1:0;phoneBrake=pl.kartBrake?1:0;
+        if(typeof pl.kartItemSeq==="number"){
+          if(phoneItemSeq!==null&&pl.kartItemSeq>phoneItemSeq&&screen==="game"){
+            audio();itemQueued=true;}
+          phoneItemSeq=pl.kartItemSeq;
+        }
+      }else if(typeof pl.beta==="number"&&typeof pl.gamma==="number"){
         if(phoneCenterBeta===null){phoneCenterBeta=pl.beta;phoneCenterGamma=pl.gamma;}
-        /* girar como volante = gamma; inclinar frente/trás = beta */
+        /* controle antigo em cache: gamma vira, beta acelera/freia */
         phoneSteer=clamp((pl.gamma-phoneCenterGamma)/34,-1,1);
         if(Math.abs(phoneSteer)<.07)phoneSteer=0;
         const tilt=(pl.beta-phoneCenterBeta)/26;
@@ -2312,10 +2349,27 @@ function flushPendingLive(){
    Qualidade automática: FPS baixo reduz resolução/detalhe (POCO);
    sem WebGL/Three, desenho 2D pseudo-3D com a mesma física. */
 let renderer=null,scene=null,camera3=null,kartMeshes=[],boxMeshes=[],hazardGroup=null,
-  shellGroup=null,rainPoints=null,use3D=false,qualityTier=1,fpsEMA=60,lowFpsSince=0;
+  shellGroup=null,rainPoints=null,use3D=false,qualityTier=0,fpsEMA=60,lowFpsSince=0,lowTierSince=0,sceneryFrame=0;
 let sunLight=null,sunSprite=null,cloudGroup=null,balloonGroup=null,camPos=null,camYaw=null;
 let crowdSets=[],flagMeshes=[],smokePool=[],sparkPool=[],skidPool=[];
-const TIERS=[{dpr:1,trees:.35},{dpr:1.5,trees:.65},{dpr:2,trees:1}];
+/* lote bonecos+TV: tier 0 = leve (TV/fraco comeca aqui), teto de
+   pixels renderizados, sombra/particulas/objetos sobem so com FPS folgado */
+const TIERS=[{dpr:1,trees:.3,shadow:0,particles:.35,maxPx:1280*720},
+  {dpr:1.5,trees:.65,shadow:1024,particles:.7,maxPx:1600*900},
+  {dpr:2,trees:1,shadow:1536,particles:1,maxPx:1920*1080}];
+function perfDpr(){
+  const tier=TIERS[qualityTier]||TIERS[0];
+  const px=Math.max(1,innerWidth*innerHeight);
+  return Math.max(.4,Math.min(devicePixelRatio||1,tier.dpr,Math.sqrt(tier.maxPx/px)));
+}
+qualityTier=(function(){
+  const px=innerWidth*innerHeight;
+  const weak=(navigator.hardwareConcurrency||8)<=4||
+    (navigator.deviceMemory&&navigator.deviceMemory<=4);
+  const tv=innerWidth>=1500&&innerHeight>=750;
+  if(tv||weak||px>2200000)return 0;
+  return px>1100000?1:1;
+})();
 function textSprite(text,opts){
   opts=opts||{};
   const c=document.createElement("canvas");c.width=256;c.height=opts.photo?160:80;
@@ -2414,7 +2468,7 @@ function kartMesh(r){
   const add=(geo,mat,x,y,z,rx,ry,rz,parent)=>{
     const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);
     if(rx)m.rotation.x=rx;if(ry)m.rotation.y=ry;if(rz)m.rotation.z=rz;
-    m.castShadow=true;m.receiveShadow=true;(parent||body).add(m);return m;};
+    m.castShadow=false;m.receiveShadow=false;(parent||body).add(m);return m;};
   /* carroceria: perfil lateral próprio de cada um dos 8 tipos, sem marca */
   const hoodY=belt-.16-B.hood*.9, noseY=Math.max(.46,belt-.42-B.hood*.4);
   const lower=extrudeProfile([
@@ -2478,6 +2532,24 @@ function kartMesh(r){
     add(new THREE.BoxGeometry(.3,.035,B.roofLen*.95),cream,off,cabinTop+.13,B.cabinZ);
     add(new THREE.BoxGeometry(.3,.035,1.1),cream,off,belt+.03,-hl+.62);
   });
+  /* acabamento: linha de porta, soleira, macaneta dupla, antena */
+  [-1,1].forEach(s=>{
+    add(new THREE.BoxGeometry(.03,B.bodyH*.72,.035),paintDark,
+      s*(B.wid/2+.02),belt-.34,B.cabinZ+B.cabinLen/2-.12);
+    add(new THREE.BoxGeometry(.03,B.bodyH*.72,.035),paintDark,
+      s*(B.wid/2+.02),belt-.34,B.cabinZ-B.cabinLen/2+.18);
+    add(new THREE.BoxGeometry(.16,.13,B.len*.52),dark,s*(B.wid/2-.02),.24,0);
+    add(new THREE.BoxGeometry(.03,.13,.24),glass,s*(B.wid/2+.22),belt+B.cabinH*.48,
+      B.cabinZ+B.cabinLen/2-.3);
+    const archTrim=add(new THREE.TorusGeometry(B.wheelR*1.18,.045,8,20,Math.PI),
+      dark,s*(B.wid/2+.03),B.wheelR,hl-.78,0,Math.PI/2);
+    const archTrim2=add(new THREE.TorusGeometry(B.wheelR*1.18,.045,8,20,Math.PI),
+      dark,s*(B.wid/2+.03),B.wheelR,-(hl-.78),0,Math.PI/2);
+  });
+  if(!B.dome)add(new THREE.ConeGeometry(.09,.3,4),paintDark,0,cabinTop+.22,B.cabinZ-B.roofLen/2+.25,-.5);
+  add(new THREE.BoxGeometry(B.wid*.9,.07,.5),dark,0,.16,hl-.18);
+  add(new THREE.BoxGeometry(B.wid*.78,.16,.34),dark,0,.2,-hl+.12);
+  [-.3,-.1,.1,.3].forEach(off=>add(new THREE.BoxGeometry(.05,.14,.3),chrome,off*B.wid,.2,-hl+.1));
   /* frente: grade, faróis acesos, para-choque */
   add(new THREE.BoxGeometry(B.wid*.58,.24,.1),dark,0,belt-.3,hl+.02);
   add(new THREE.BoxGeometry(B.wid*.5,.05,.04),chrome,0,belt-.24,hl+.08);
@@ -2560,26 +2632,98 @@ function kartMesh(r){
     wheels.push(spinG);
     if(p[1]>0)frontSteer.push(steerG);
   });
-  /* piloto: macacão na cor, capacete brilhante com faixa, volante que gira */
+  /* piloto profissional: banco com encosto, macacao com ziper/cinto,
+     capacete com viseira/queixeira, bracos articulados e LUVAS presas
+     no volante — o antebraco acompanha a mao quando o volante gira */
   const dz=B.cabinZ-.14, headY=cabinTop-.32;
   const suit=stdMat(new THREE.Color(r.color).multiplyScalar(.8),.7,0);
-  const torso=add(new THREE.SphereGeometry(.54,18,14),suit,0,headY-.64,dz);
-  torso.scale.set(1,1.18,.82);
-  add(new THREE.BoxGeometry(.6,.4,.14),cream,0,headY-.54,dz+.38,-.18);
-  const steerWheel=add(new THREE.TorusGeometry(.33,.06,10,26),dark,
-    0,headY-.5,dz+.74,-.5);
-  add(new THREE.BoxGeometry(.6,.07,.06),dark,0,headY-.5,dz+.74,-.5);
+  const suitDark=stdMat(new THREE.Color(r.color).multiplyScalar(.55),.75,0);
+  /* banco: encosto, apoio de cabeca e abas laterais */
+  const seatBack=add(new THREE.SphereGeometry(.62,16,12),dark,0,headY-.62,dz-.42);
+  seatBack.scale.set(1.05,1.35,.42);seatBack.castShadow=true;
+  add(new THREE.BoxGeometry(.52,.34,.18),dark,0,headY-.08,dz-.46,-.12);
   [-1,1].forEach(side=>{
-    add(new THREE.CylinderGeometry(.115,.135,.74,10),suit,
-      side*.4,headY-.54,dz+.42,1.05,0,side*.55);
-    add(new THREE.SphereGeometry(.15,12,10),dark,side*.28,headY-.46,dz+.72);});
-  add(new THREE.SphereGeometry(.46,20,16),stdMat(0xf2c79b,.65,0),0,headY,dz);
-  const helmet=add(new THREE.SphereGeometry(.53,22,16,0,Math.PI*2,0,Math.PI*.64),
-    stdMat(0xffffff,.25,.1),0,headY+.05,dz);
-  helmet.material=stdMat(r.color,.25,.15);
+    const bolster=add(new THREE.SphereGeometry(.3,12,10),dark,side*.52,headY-.78,dz-.3);
+    bolster.scale.set(.55,1.5,.9);});
+  const torso=add(new THREE.SphereGeometry(.54,18,14),suit,0,headY-.64,dz);
+  torso.scale.set(1,1.18,.82);torso.castShadow=true;
+  add(new THREE.BoxGeometry(.6,.42,.14),cream,0,headY-.54,dz+.38,-.18);
+  add(new THREE.BoxGeometry(.07,.52,.05),suitDark,0,headY-.56,dz+.46,-.18);
+  [-1,1].forEach(side=>{
+    add(new THREE.BoxGeometry(.13,.56,.05),dark,side*.2,headY-.56,dz+.45,-.18,0,side*.22);
+    const pad=add(new THREE.SphereGeometry(.21,12,10),suitDark,side*.47,headY-.34,dz+.02);
+    pad.scale.set(1,.8,1);});
+  add(new THREE.TorusGeometry(.4,.07,8,20),dark,0,headY-1.02,dz+.12,Math.PI/2.3);
+  /* volante: grupo inclinado + miolo que gira no proprio eixo */
+  const wheelCenter=new THREE.Vector3(0,headY-.5,dz+.74);
+  const wheelTilt=new THREE.Group();wheelTilt.position.copy(wheelCenter);
+  wheelTilt.rotation.x=-.5;body.add(wheelTilt);
+  const steerWheel=new THREE.Group();wheelTilt.add(steerWheel);
+  const rimW=new THREE.Mesh(new THREE.TorusGeometry(.33,.055,10,28),dark);
+  steerWheel.add(rimW);
+  [-.5,0,.5].forEach(a=>{
+    const spoke=new THREE.Mesh(new THREE.BoxGeometry(.6,.065,.05),dark);
+    spoke.rotation.z=a;steerWheel.add(spoke);});
+  const hubW=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.09,16),paint);
+  hubW.rotation.x=Math.PI/2;steerWheel.add(hubW);
+  const hubDot=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),cream);
+  hubDot.position.z=.05;steerWheel.add(hubDot);
+  add(new THREE.CylinderGeometry(.05,.06,.42,8),dark,0,headY-.62,dz+.58,1.05);
+  /* bracos: ombro->cotovelo fixo, antebraco dinamico cotovelo->luva */
+  const limbMesh=(rad,mat)=>{
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(rad*.82,rad,1,10),mat);
+    body.add(m);return m;};
+  const placeLimb=(m,a,b)=>{
+    const dir=new THREE.Vector3().subVectors(b,a);
+    const len=Math.max(.01,dir.length());
+    m.position.copy(a).addScaledVector(dir,.5);
+    m.scale.set(1,len,1);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());};
+  const pilotArms=[];
+  [-1,1].forEach(side=>{
+    const shoulder=new THREE.Vector3(side*.47,headY-.36,dz+.04);
+    const elbow=new THREE.Vector3(side*.58,headY-.78,dz+.34);
+    placeLimb(limbMesh(.125,suit),shoulder,elbow);
+    const elbowBall=add(new THREE.SphereGeometry(.12,12,10),suit,elbow.x,elbow.y,elbow.z);
+    const fore=limbMesh(.095,suitDark);
+    /* luva presa na borda do volante (9h/3h) com dedos enrolados */
+    const glove=new THREE.Group();glove.position.set(side*.33,0,0);
+    const palm=new THREE.Mesh(new THREE.SphereGeometry(.14,14,12),dark);
+    palm.scale.set(.85,1.15,.9);glove.add(palm);
+    for(let k=0;k<3;k++){
+      const finger=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,.17,7),dark);
+      finger.position.set(side*.02,.09-k*.09,.07);finger.rotation.x=Math.PI/2.4;
+      glove.add(finger);}
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.14,10),cream);
+    cuff.position.set(side*.1,-.02,-.1);cuff.rotation.z=side*1.1;glove.add(cuff);
+    steerWheel.add(glove);
+    pilotArms.push({fore:fore,elbow:elbow,side:side,placeLimb:placeLimb});
+  });
+  const updatePilotArms=(angle)=>{
+    pilotArms.forEach(a=>{
+      const hx=a.side*.33*Math.cos(angle),hy=a.side*.33*Math.sin(angle);
+      const hand=new THREE.Vector3(wheelCenter.x+hx,
+        wheelCenter.y+hy*Math.cos(-.5),wheelCenter.z+hy*Math.sin(-.5));
+      a.placeLimb(a.fore,a.elbow,hand);});};
+  updatePilotArms(0);
+  /* cabeca + capacete completo */
+  const head=add(new THREE.SphereGeometry(.46,20,16),stdMat(0xf2c79b,.65,0),0,headY,dz);
+  head.castShadow=true;
+  [-1,1].forEach(side=>add(new THREE.SphereGeometry(.1,10,8),
+    stdMat(0xf2c79b,.65,0),side*.44,headY-.02,dz));
+  const helmet=add(new THREE.SphereGeometry(.53,22,16,0,Math.PI*2,0,Math.PI*.66),
+    stdMat(r.color,.22,.18),0,headY+.05,dz);
+  helmet.castShadow=true;
   add(new THREE.BoxGeometry(.2,.1,.98),cream,0,headY+.54,dz,.1);
-  add(new THREE.BoxGeometry(.7,.2,.1),
-    stdMat(0x101c28,.15,.4),0,headY+.07,dz+.45);
+  add(new THREE.BoxGeometry(.34,.07,.2),dark,0,headY+.5,dz+.42,.35);
+  const visor=add(new THREE.BoxGeometry(.72,.2,.1),
+    stdMat(0x101c28,.12,.45),0,headY+.07,dz+.45);
+  add(new THREE.BoxGeometry(.3,.045,.03),stdMat(0xbfe6ff,.15,.3,{emissive:0x7ad7ff,emissiveIntensity:.35}),
+    -.14,headY+.12,dz+.51,0,0,-.18);
+  add(new THREE.BoxGeometry(.62,.24,.3),stdMat(r.color,.3,.15),0,headY-.3,dz+.34,-.25);
+  add(new THREE.BoxGeometry(.4,.06,.05),dark,0,headY-.36,dz+.5);
+  [-1,1].forEach(side=>add(new THREE.CylinderGeometry(.13,.13,.06,14),dark,
+    side*.5,headY-.05,dz,0,0,Math.PI/2));
   /* sombra de contato suave (além da sombra real do sol) */
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.7,24),
     new THREE.MeshBasicMaterial({color:0x06222e,transparent:true,opacity:.18,
@@ -2589,7 +2733,7 @@ function kartMesh(r){
   const tag=makeKartTag(r,false);
   const tagY=cabinTop+1.4;
   tag.position.y=tagY;g.add(tag);
-  g.userData={wheels,frontSteer,flames,body,steerWheel,tag,
+  g.userData={wheels,frontSteer,flames,body,steerWheel,updatePilotArms,tag,
     tagKey:kartTagKey(r,false),tagY,prevSpeed:0};
   return g;
 }
@@ -2924,6 +3068,7 @@ function initPools(){
 }
 let smokeIdx=0,sparkIdx=0,skidIdx=0;
 function spawnSmoke(x,y,z,big,dirt){
+  if(Math.random()>TIERS[qualityTier].particles)return;
   const p=smokePool[smokeIdx++%smokePool.length];if(!p)return;
   p.life=p.max=.65+Math.random()*.55;
   p.sp.visible=true;p.sp.position.set(x,y,z);
@@ -2933,6 +3078,7 @@ function spawnSmoke(x,y,z,big,dirt){
   p.grow=big?4.4:3;
 }
 function spawnSpark(x,y,z,color){
+  if(Math.random()>TIERS[qualityTier].particles)return;
   const p=sparkPool[sparkIdx++%sparkPool.length];if(!p)return;
   p.life=.34+Math.random()*.2;
   p.sp.visible=true;p.sp.position.set(x,y,z);
@@ -2940,6 +3086,7 @@ function spawnSpark(x,y,z,color){
   p.vx=(Math.random()-.5)*7;p.vy=1.5+Math.random()*3.5;p.vz=(Math.random()-.5)*7;
 }
 function spawnSkid(x,z,yaw){
+  if(Math.random()>.35+TIERS[qualityTier].particles*.65)return;
   const p=skidPool[skidIdx++%skidPool.length];if(!p)return;
   p.life=5.5;p.m.visible=true;
   p.m.position.x=x;p.m.position.z=z;p.m.rotation.z=-yaw;
@@ -2969,7 +3116,8 @@ function updatePools(dt){
 function animateScenery(now){
   const t=now*.001;
   /* torcida pulando (só matrizes, barato) */
-  if(qualityTier>0)crowdSets.forEach(set=>{
+  sceneryFrame++;
+  if(qualityTier>1||(qualityTier===1&&sceneryFrame%2===0))crowdSets.forEach(set=>{
     const dummy=animateScenery._d||(animateScenery._d=new THREE.Object3D());
     set.base.forEach((b,i)=>{
       const hop=Math.abs(Math.sin(t*3.4+b.ph))*b.amp;
@@ -2996,7 +3144,7 @@ function init3D(){
   if(renderer)return use3D;
   if(typeof THREE==="undefined")return false;
   try{
-    renderer=new THREE.WebGLRenderer({canvas:$("gl"),antialias:true,
+    renderer=new THREE.WebGLRenderer({canvas:$("gl"),antialias:qualityTier>0,
       powerPreference:"high-performance"});
   }catch(e){return false;}
   renderer.shadowMap.enabled=true;
@@ -3023,8 +3171,8 @@ function init3D(){
   scene.add(sky);
   scene.add(new THREE.HemisphereLight(0xcfeaff,0x4a8f5a,.82));
   sunLight=new THREE.DirectionalLight(0xfff0d0,1.28);
-  sunLight.castShadow=true;
-  sunLight.shadow.mapSize.set(1536,1536);
+  sunLight.castShadow=qualityTier>0;
+  sunLight.shadow.mapSize.set(TIERS[qualityTier].shadow||512,TIERS[qualityTier].shadow||512);
   sunLight.shadow.camera.left=-72;sunLight.shadow.camera.right=72;
   sunLight.shadow.camera.top=72;sunLight.shadow.camera.bottom=-72;
   sunLight.shadow.camera.near=10;sunLight.shadow.camera.far=320;
@@ -3357,24 +3505,28 @@ $("viewBtn").onclick=()=>{
 };
 function resize3D(){
   if(!renderer)return;
-  const dpr=Math.min(devicePixelRatio||1,TIERS[qualityTier].dpr);
-  renderer.setPixelRatio(dpr);
+  renderer.setPixelRatio(perfDpr());
   renderer.setSize(innerWidth,innerHeight);
   camera3.aspect=innerWidth/innerHeight;camera3.updateProjectionMatrix();
   const trees=scene.getObjectByName("trees");
   if(trees)trees.children.forEach((t,i)=>{
     t.visible=i<trees.children.length*TIERS[qualityTier].trees;});
   if(sunLight){
-    const size=[1024,1536,2048][qualityTier]||1536;
+    const size=TIERS[qualityTier].shadow||512;
     if(sunLight.shadow.mapSize.x!==size){
       sunLight.shadow.mapSize.set(size,size);
       if(sunLight.shadow.map){sunLight.shadow.map.dispose();
         sunLight.shadow.map=null;}
     }
-    sunLight.castShadow=qualityTier>0||fpsEMA>20;
+    sunLight.castShadow=qualityTier>0;
   }
+  if(rainPoints)rainPoints.geometry.setDrawRange(0,[240,450,700][qualityTier]||450);
+  if(cloudGroup)cloudGroup.visible=qualityTier>0;
+  if(balloonGroup)balloonGroup.visible=qualityTier>0;
 }
 addEventListener("resize",resize3D);
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){engineSound(0,false);stopMusic();}});
 function bananaMesh(){
   const g=new THREE.Group();
   const peel=stdMat(0xffd21f,.45,.05),inner=stdMat(0xfff3b0,.6,0);
@@ -3546,7 +3698,8 @@ function render3D(dt,now){
     }
     if(u.wheels)u.wheels.forEach(w=>w.rotation.x+=r.speed*dt*2.35);
     if(u.frontSteer)u.frontSteer.forEach(w=>w.rotation.y=-r.steerVis*.45);
-    if(u.steerWheel)u.steerWheel.rotation.z=r.steerVis*1.5;
+    if(u.steerWheel){const wa=r.steerVis*.95;u.steerWheel.rotation.z=wa;
+      if(u.updatePilotArms)u.updatePilotArms(wa);}
     if(u.flames)u.flames.forEach((f,k)=>{
       f.visible=r.turboT>0;
       if(f.visible){const sc=.8+Math.random()*.75;
@@ -3621,9 +3774,13 @@ function render3D(dt,now){
       if(!lowFpsSince)lowFpsSince=now;
       else if(now-lowFpsSince>2600){qualityTier--;lowFpsSince=0;resize3D();
         toast("🧊 Qualidade ajustada pra rodar liso");}
+    }else if(fpsEMA<18&&qualityTier===0){
+      if(!lowTierSince)lowTierSince=now;
+      else if(now-lowTierSince>4500){lowTierSince=0;setFallback(true);
+        toast("🧊 Visual 2D leve pra rodar liso nesta TV");}
     }else if(fpsEMA>50&&qualityTier<2&&now-lowFpsSince>9000){
       qualityTier++;lowFpsSince=now;resize3D();
-    }else if(fpsEMA>=27)lowFpsSince=lowFpsSince||now;
+    }else if(fpsEMA>=27){lowFpsSince=lowFpsSince||now;lowTierSince=0;}
   }
 }
 /* imagens das tags 2D (caricaturas embutidas / foto do presenteador) */
@@ -3638,7 +3795,7 @@ function tagImage(src){
 /* fallback 2D pseudo-3D: mesma física, desenho leve */
 function render2D(now){
   const c=$("cv"),ctx=c.getContext("2d");
-  const dpr=Math.min(devicePixelRatio||1,2);
+  const dpr=perfDpr();
   if(c.width!==innerWidth*dpr){c.width=innerWidth*dpr;c.height=innerHeight*dpr;}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const W=innerWidth,H=innerHeight;
@@ -3763,7 +3920,7 @@ const fxCanvas=document.createElement("canvas");
 fxCanvas.style.cssText="position:fixed;inset:0;width:100%;height:100%;z-index:27;pointer-events:none";
 document.body.appendChild(fxCanvas);
 function renderFX(dt){
-  const dpr=Math.min(devicePixelRatio||1,2);
+  const dpr=perfDpr();
   if(fxCanvas.width!==innerWidth*dpr){
     fxCanvas.width=innerWidth*dpr;fxCanvas.height=innerHeight*dpr;}
   const ctx=fxCanvas.getContext("2d");
@@ -3809,6 +3966,7 @@ function menuScene(now){
 /* ================= laço principal ================= */
 let lastT=performance.now();
 function loop(now){
+  if(document.hidden){lastT=now;requestAnimationFrame(loop);return;}
   const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
   MainLock.prompt((camOn&&!testMode&&!phoneMode&&screen!=="count")
     ?MainLock.statusText(0,[0],now,["🏎️ Você"],screen==="game"?900:700)
