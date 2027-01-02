@@ -115,6 +115,7 @@ var jogo = (params.get("jogo") || "").toLowerCase();
 var ehTenis = jogo === "tenis";
 var ehControle = !!jogo;
 var shootSeq = 0, calibSeq = 0, shootUpSeq = 0;
+var sess = Math.random().toString(36).slice(2, 10); // recarregou = sessao nova
 var $ = function (id) { return document.getElementById(id); };
 if (ehControle) {
   var rotulos = {
@@ -168,7 +169,7 @@ function enviarOrientacao(forcado) {
   if (ehControle)
     enviar({ alpha: ultimaOrientacao.alpha, beta: ultimaOrientacao.beta,
              gamma: ultimaOrientacao.gamma,
-             shootSeq: shootSeq, shootUpSeq: shootUpSeq, calibSeq: calibSeq, ts: agora });
+             shootSeq: shootSeq, shootUpSeq: shootUpSeq, calibSeq: calibSeq, sess: sess, tap: 0, ts: agora });
   else
     enviar({ type: "aim", alpha: ultimaOrientacao.alpha,
              beta: ultimaOrientacao.beta,
@@ -185,8 +186,24 @@ function agendarReconexao() {
 function conectar() {
   if (!sala) return;
   if (typeof Peer === "undefined") {
-    status("Não carregou o PeerJS (sem internet?). Confira a " +
-      "conexão do celular e recarregue a página.", "erro");
+    // CDN principal falhou: tenta os reservas antes de desistir
+    if (conectar._tentando) return;
+    conectar._tentando = true;
+    var cdns = ["https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+                "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"];
+    (function tenta(i) {
+      if (typeof Peer !== "undefined") { conectar._tentando = false; conectar(); return; }
+      if (i >= cdns.length) {
+        conectar._tentando = false;
+        status("Não carregou a conexão (sem internet?). Confira a " +
+          "internet do celular e recarregue a página.", "erro");
+        return;
+      }
+      var sc = document.createElement("script");
+      sc.src = cdns[i]; sc.onload = function () { tenta(i + 1); };
+      sc.onerror = function () { tenta(i + 1); };
+      document.head.appendChild(sc);
+    })(0);
     return;
   }
   try { if (peer) peer.destroy(); } catch (e) {}
@@ -268,7 +285,7 @@ function ligarSensor() {
           "e joga: mexe o celular pra mirar, toca pra atirar."
         : "Sensor ligado. Aguardando conectar no PC…",
         conectado ? "ok" : "");
-      if (ehControle) { calibSeq++; enviar({ calibSeq: calibSeq, ts: Date.now() }); }
+      if (ehControle) { calibSeq++; enviar({ calibSeq: calibSeq, sess: sess, ts: Date.now() }); }
       else enviar({ type: "calibrate" });
       setTimeout(function () { enviarOrientacao(true); }, 150);
     }
@@ -279,11 +296,13 @@ function ligarSensor() {
     enviarOrientacao(false);
   });
   setTimeout(function () {
-    if (!gotEvent)
+    if (!gotEvent) {
+      // sem chaves, isto rodava sempre: apos 3,5s o sensor bom
+      // era jogado pro modo dedo no meio do jogo
       status("Sensor não respondeu neste celular/navegador. " +
-        "Toca em Usar o dedo pra jogar arrastando, ou tenta de " +
-        "novo no Chrome/Safari atualizado.", "erro");
-      sensorOn=false; mostrarControles("dedo");
+        "Modo dedo ligado: arrasta no quadro verde.", "erro");
+      sensorOn = false; mostrarControles("dedo");
+    }
   }, 3500);
   if (navigator.wakeLock && navigator.wakeLock.request)
     navigator.wakeLock.request("screen").catch(function () {});
@@ -332,7 +351,7 @@ function botao(id, tipo, vibra) {
     var ok;
     if (ehControle && tipo === "shoot") {
       shootSeq++;
-      ok = enviar({ shootSeq: shootSeq, ts: Date.now() });
+      ok = enviar({ shootSeq: shootSeq, sess: sess, tap: 1, ts: Date.now() });
     } else ok = enviar({ type: tipo });
     if (!ok)
       status("Ainda não conectou no PC — o toque não foi. " +
@@ -341,7 +360,7 @@ function botao(id, tipo, vibra) {
 }
 botao("atirar", "shoot", 25);
 $("atirar").addEventListener("pointerup", function () {
-  if (ehControle) { shootUpSeq++; enviar({ shootUpSeq: shootUpSeq, ts: Date.now() }); }
+  if (ehControle) { shootUpSeq++; enviar({ shootUpSeq: shootUpSeq, sess: sess, ts: Date.now() }); }
 });
 botao("recarregar", "reload", 15);
 botao("start", "start", 15);
@@ -350,7 +369,7 @@ $("calibrar").addEventListener("pointerdown", function (ev) {
   ev.preventDefault();
   if (navigator.vibrate) navigator.vibrate(15);
   var okCalib;
-  if (ehControle) { calibSeq++; okCalib = enviar({ calibSeq: calibSeq, ts: Date.now() }); }
+  if (ehControle) { calibSeq++; okCalib = enviar({ calibSeq: calibSeq, sess: sess, ts: Date.now() }); }
   else okCalib = enviar({ type: "calibrate" });
   if (okCalib) {
     /* Reenvia a pose atual: ela vira o centro mesmo parado. */
@@ -361,6 +380,9 @@ $("calibrar").addEventListener("pointerdown", function (ev) {
     status("Ainda não conectou no PC — calibração não foi.");
   }
 });
+/* heartbeat: celular parado nao manda orientation; sem isto o
+   host achava que desconectou e congelava a raquete */
+setInterval(function () { if (gotEvent) enviarOrientacao(true); }, 900);
 </script>
 </body>
 </html>

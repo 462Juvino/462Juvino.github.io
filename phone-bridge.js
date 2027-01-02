@@ -8,7 +8,7 @@
    ponteiro, ou segurar). Câmera/gestos do jogo ficam intactos. */
 (function(){"use strict";
 var CFG=window.RDM_PHONE||{}; if(!CFG.slug)return;
-var CORE="https://462juvino.github.io/camera-core.js";
+var CORE="https://462juvino.github.io/camera-core.js?v=2";
 var CTRL="https://462juvino.github.io/controle-celular.html";
 var CDNS=["https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
  "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"];
@@ -48,7 +48,7 @@ function loadPeer(i){if(window.Peer)return Promise.resolve();if(i>=CDNS.length)r
 function stop(){if(ctl){try{ctl.stop();}catch(e){}ctl=null;}if(transport){try{transport.close();}catch(e){}transport=null;}connected=false;releaseAll();}
 function onStatus(estado,det){
  if(estado==="aguardando"){connected=false;$("rdmPhoneStart").disabled=true;status("⏳ Sala aberta! Escaneia o QR e toca em Ativar sensor no celular…");}
- else if(estado==="conectado"){connected=true;$("rdmPhoneStart").disabled=false;status("✅ Celular conectado! Aponta pro meio da tela, calibra o centro e toca em Começar.","ok");}
+ else if(estado==="conectado"){connected=true;status("✅ Celular conectado! Toca em Ativar sensor lá (ou usa o dedo)…","ok");}
  else if(estado==="desconectado"){connected=false;$("rdmPhoneStart").disabled=true;status("⚠️ Celular desconectou. Recarrega a página do controle que aceito de novo.","erro");}
  else if(estado==="erro"){connected=false;$("rdmPhoneStart").disabled=true;
   if(det&&det.code==="SALA_OCUPADA"){status("Sala ocupada em outra tela — gerando código novo…");setTimeout(openLobby,400);return;}
@@ -62,10 +62,12 @@ function openLobby(){
   if(!window.CameraCore||!CameraCore.PhoneController)throw new Error("camera-core.js não carregou — confere a internet e toca em Nova sala.");
   transport=CameraCore.createPeerTransport({role:"host",onStatus:onStatus});
   ctl=new CameraCore.PhoneController({transport:transport,
-   baseUrl:CTRL+"?jogo="+encodeURIComponent(CFG.slug),rangeDeg:CFG.rangeDeg||46,
+   baseUrl:CTRL+"?jogo="+encodeURIComponent(CFG.slug)+"&v=2",rangeDeg:CFG.rangeDeg||46,
    onShoot:onShoot,onState:onState,onError:function(e){onStatus("erro",e);}});
   $("rdmPhoneCode").textContent=ctl.sala;
-  $("rdmPhoneQr").src=CameraCore.qrImageUrl(ctl.url,260);
+  var qr=$("rdmPhoneQr");qr.onerror=function(){qr.onerror=null;
+   qr.src="https://quickchart.io/qr?size=260&margin=8&text="+encodeURIComponent(ctl.url);};
+  qr.src=CameraCore.qrImageUrl(ctl.url,260);
   ctl.start();
  }).catch(function(e){status("❌ "+(e&&e.message||e),"erro");});
 }
@@ -104,8 +106,11 @@ function onState(st){
   key("ArrowUp",py<.34);key("ArrowDown",py>.72);
  }
  var pl=st.payload||{};
- if(typeof pl.shootUpSeq==="number"&&pl.shootUpSeq!==(onState._up||0)){
-  onState._up=pl.shootUpSeq;if(down&&CFG.modo!=="swipe"){fire("pointerup",px*innerWidth,py*innerHeight,0);down=false;}
+ if(lobby.classList.contains("on")&&connected){$("rdmPhoneStart").disabled=false;
+  status("✅ Pronto! Aponta pro meio da tela, calibra o centro e toca em Começar.","ok");}
+ var upKey=(pl.sess||"")+"|"+pl.shootUpSeq;
+ if(typeof pl.shootUpSeq==="number"&&pl.shootUpSeq>0&&upKey!==onState._up){
+  onState._up=upKey;if(down&&CFG.modo!=="swipe"){fire("pointerup",px*innerWidth,py*innerHeight,0);down=false;}
   if(CFG.modo==="keys")key("Space",false);
  }
 }

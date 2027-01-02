@@ -759,6 +759,7 @@
     this._center = null;      // {alpha,beta} da calibração
     this._shootSeq = null;
     this._calibSeq = null;
+    this._sess = null;
     this._unsub = null;
   }
   PhoneController.prototype.renderQR = function (el, size) {
@@ -779,6 +780,14 @@
     if (!p || typeof p !== "object") return;
     this.connected = true;
     this.lastAt = isNum(nowMs) ? nowMs : Date.now();
+    if (p.sess && p.sess !== this._sess) {
+      // pagina do celular recarregou: seqs voltam a 0; sem reset,
+      // toque/calibracao novos ficavam abaixo do seq antigo e sumiam
+      if (this._sess !== null) {
+        this._center = null; this._shootSeq = null; this._calibSeq = null;
+      }
+      this._sess = p.sess;
+    }
     if (isNum(p.calibSeq) &&
         (this._calibSeq === null || p.calibSeq > this._calibSeq)) {
       // seq só sobe: celular que reconectou recomeça do 0 e não
@@ -797,7 +806,8 @@
       this.pointer = { x: clamp(x, 0, 1), y: clamp(y, 0, 1) };
     }
     if (isNum(p.shootSeq)) {
-      if (this._shootSeq !== null && p.shootSeq > this._shootSeq)
+      if ((this._shootSeq !== null && p.shootSeq > this._shootSeq) ||
+          (this._shootSeq === null && p.tap))
         this.onShoot({ x: this.pointer.x, y: this.pointer.y, seq: p.shootSeq });
       this._shootSeq = p.shootSeq;
     }
@@ -825,6 +835,7 @@
     this.sala = String(opts.sala).toUpperCase();
     this.shootSeq = 0;
     this.calibSeq = 0;
+    this.sess = Math.random().toString(36).slice(2, 10);
     this._lastSent = 0;
     this.throttleMs = isNum(opts.throttleMs) ? opts.throttleMs : 50;
   }
@@ -834,18 +845,18 @@
     this._lastSent = now;
     return this.transport.send(this.sala, {
       alpha: o.alpha, beta: o.beta, gamma: o.gamma,
-      shootSeq: this.shootSeq, calibSeq: this.calibSeq, ts: now
+      shootSeq: this.shootSeq, calibSeq: this.calibSeq, sess: this.sess, tap: 0, ts: now
     });
   };
   PhoneSender.prototype.shoot = function () {
     this.shootSeq++;
     return this.transport.send(this.sala,
-      { shootSeq: this.shootSeq, ts: Date.now() });
+      { shootSeq: this.shootSeq, sess: this.sess, tap: 1, ts: Date.now() });
   };
   PhoneSender.prototype.calibrate = function () {
     this.calibSeq++;
     return this.transport.send(this.sala,
-      { calibSeq: this.calibSeq, ts: Date.now() });
+      { calibSeq: this.calibSeq, sess: this.sess, ts: Date.now() });
   };
 
   var CameraCore = {
