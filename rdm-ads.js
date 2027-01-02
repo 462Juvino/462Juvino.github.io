@@ -18,6 +18,12 @@
      "Publicidade" sobre nada. Sites pages.dev recusados no AdSense
      (painel-do-host, Pula) ficam sem caixa — propaganda só aqui no
      RDM, que está aprovado.
+   - Caixa vazia de novo na TV (Rafael, 2027-01-02): o push do
+     AdSense rodava ANTES da caixa entrar na página; com o script
+     já carregado o pedido se perdia e o bloco nunca preenchia nem
+     marcava unfilled. Agora o push só acontece com a caixa já no
+     DOM, e sem sinal nenhum em ~6s a caixa vira aviso da casa
+     mesmo assim (antes a vigia morria aos 2,5s e o buraco ficava).
    - NatalZou! igual a todos (Rafael, 2026-12-28): sair do RDM
      pra ele também passa pelo pré-jogo; lá dentro, rodapé
      pequeno e leve só no hub de jogos, dentro dos jogos nada.
@@ -144,10 +150,19 @@
       ins.setAttribute('data-full-width-responsive', 'true');
       wrap.appendChild(ins);
       wrap._ins = ins;
-      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+      // Push SÓ depois que a caixa estiver na página (quem chama
+      // ativa): com o adsbygoogle.js já carregado, push com o ins
+      // fora do DOM não encontra bloco nenhum e o pedido se perde —
+      // o anúncio nunca preenche nem marca unfilled (TV, 2027-01-02).
+      wrap._ativar = function () {
+        if (wrap._ativado) return;
+        wrap._ativado = true;
+        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+      };
     }
     return wrap;
   }
+  function ativar(wrap) { if (wrap && wrap._ativar) wrap._ativar(); }
 
   // Anúncio não preenchido: o Google marca data-ad-status=unfilled
   // e colapsa o ins. Sem isso sobra o rótulo sobre um buraco.
@@ -155,8 +170,8 @@
     var ins = wrap && wrap._ins;
     if (!ins) return 'sem-caixa';
     var st = ins.getAttribute('data-ad-status');
-    if (st === 'filled' || ins.querySelector('iframe')) return 'preencheu';
     if (st === 'unfilled') return 'vazio';
+    if (st === 'filled' || ins.querySelector('iframe')) return 'preencheu';
     return 'esperando';
   }
   function vigiarVazio(wrap, aoVazio) {
@@ -166,7 +181,10 @@
       tentativas += 1;
       var estado = estadoAnuncio(wrap);
       if (estado === 'vazio') { clearInterval(vigia); aoVazio(); }
-      else if (estado === 'preencheu' || tentativas >= 16) clearInterval(vigia);
+      else if (estado === 'preencheu') clearInterval(vigia);
+      // 8s sem sinal nenhum (bloqueador/script barrado): some também,
+      // senão fica "Publicidade" sobre um buraco pra sempre.
+      else if (tentativas >= 16) { clearInterval(vigia); aoVazio(); }
     }, 500);
   }
 
@@ -182,6 +200,7 @@
       var footer = document.querySelector('footer');
       if (footer && footer.parentNode) footer.parentNode.insertBefore(rodape, footer);
       else document.body.appendChild(rodape);
+      ativar(rodape);
       vigiarVazio(rodape, function () { rodape.classList.add('rdm-ad-vazia'); });
     }
     // Canto: só em tela bem larga (>=1500px), fechável, fora do conteúdo.
@@ -201,6 +220,7 @@
       });
       canto.appendChild(fechar);
       document.body.appendChild(canto);
+      ativar(canto);
       vigiarVazio(canto, function () { canto.classList.add('rdm-ad-vazia'); });
     }
   }
@@ -247,11 +267,17 @@
     continuar.textContent = '⏳ Aguarde ' + restante + 's…';
     function liberar() {
       if (timer) { clearInterval(timer); timer = null; }
-      if (vigia) { clearInterval(vigia); vigia = null; }
+      // A vigia NÃO morre aqui: liberar aos 2,5s sem sinal e matar a
+      // vigia deixava a caixa vazia pra sempre se o Google nunca
+      // respondesse (print da TV, 2027-01-02). Ela segue até
+      // preencher, marcar vazio ou estourar o prazo do aviso da casa.
       continuar.disabled = false;
       continuar.textContent = '▶ Continuar pro jogo';
     }
+    var virouCasa = false;
     function trocarPorCasa() {
+      if (virouCasa) return;
+      virouCasa = true;
       var casa = document.createElement('div');
       casa.className = 'rdm-prejogo-casa';
       casa.innerHTML = Date.now() < Date.UTC(2027, 0, 2, 3)
@@ -265,12 +291,19 @@
       vigia = setInterval(function () {
         checagens += 1;
         var estado = estadoAnuncio(adBox);
-        if (estado === 'vazio') { trocarPorCasa(); liberar(); continuar.focus(); }
-        else if (estado === 'preencheu') { clearInterval(vigia); vigia = null; }
-        else if (checagens >= 5) {
+        if (estado === 'vazio') {
+          clearInterval(vigia); vigia = null;
+          trocarPorCasa(); liberar(); continuar.focus();
+        } else if (estado === 'preencheu') { clearInterval(vigia); vigia = null; }
+        else if (checagens === 5) {
           // 2,5s sem sinal (bloqueador/rede lenta): não segura o
-          // jogador; a caixa fica, se preencher depois, preencheu.
+          // jogador, mas a vigia continua — se preencher, preencheu.
           liberar(); continuar.focus();
+        } else if (checagens >= 12) {
+          // 6s sem sinal nenhum: não vai vir. Troca o buraco pelo
+          // aviso da casa em vez de deixar "Publicidade" sobre nada.
+          clearInterval(vigia); vigia = null;
+          trocarPorCasa(); liberar();
         }
       }, 500);
     }
@@ -286,6 +319,7 @@
     continuar.addEventListener('click', function () {
       if (continuar.disabled) return;
       if (timer) clearInterval(timer);
+      if (vigia) clearInterval(vigia);
       overlay.remove();
       if (novaAba) window.open(destino, '_blank', 'noopener,noreferrer');
       else location.href = destino;
@@ -302,6 +336,7 @@
     card.append(continuar, voltar);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
+    ativar(adBox); // push só com a caixa já na página
     continuar.focus();
   }
 
