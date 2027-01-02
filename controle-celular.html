@@ -67,6 +67,31 @@
 #padDot{position:absolute;width:34px;height:34px;border-radius:50%;background:#4ade80;left:50%;top:50%;transform:translate(-50%,-50%)}
 #leitura { font-size: 12.5px; color: #7fa3c4;
     font-variant-numeric: tabular-nums; }
+/* Kart: celular deitado como volante + pedais na tela */
+#kartPad{display:none;width:min(98vw,980px);flex:1;min-height:230px;
+  grid-template-columns:1fr 1.15fr 1fr;gap:12px;align-items:stretch}
+#kartPad button{min-height:120px;font-size:clamp(20px,4.5vw,34px);
+  border-radius:26px;color:#fff;touch-action:none}
+#kartBrake{background:linear-gradient(180deg,#f0524a,#b91c1c);
+  box-shadow:0 8px 0 #7f1d1d}
+#kartGas{background:linear-gradient(180deg,#34d399,#059669);
+  box-shadow:0 8px 0 #065f46}
+#kartPad button.pressed{transform:translateY(6px);filter:brightness(1.25)}
+#kartCenter{display:flex;flex-direction:column;gap:10px;align-items:center;
+  justify-content:center}
+#kartItem{width:100%;min-height:92px!important;
+  background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#17324a!important;
+  box-shadow:0 8px 0 #92400e}
+#kartWheel{font-size:64px;line-height:1;transition:transform .08s linear}
+#kartSteerBtns{display:flex;gap:10px;width:100%}
+#kartSteerBtns button{flex:1;min-height:56px!important;font-size:26px;
+  background:#1c2740;box-shadow:0 5px 0 #0b2236}
+#kartCalib{min-height:48px!important;font-size:16px!important;width:100%;
+  background:#173a56;box-shadow:0 5px 0 #0b2236}
+@media (orientation:portrait){
+  body.kart #kartPad{grid-template-columns:1fr 1fr;min-height:300px}
+  body.kart #kartCenter{grid-column:1/-1;order:-1}
+}
 </style>
 </head>
 <body>
@@ -87,6 +112,19 @@
   <button id="usarDedo" type="button" style="background:#173a56;color:#dcecfb">👆 Sensor não vai? Usar o dedo</button>
   <div id="pad"><span>Arrasta o dedo aqui pra mover<br>raquete/mira</span><div id="padDot"></div></div>
   <button id="atirar" type="button">🎯 ATIRAR</button>
+  <div id="kartPad" aria-label="Pedais do kart">
+    <button id="kartBrake" type="button">🛑<br>FREAR</button>
+    <div id="kartCenter">
+      <div id="kartWheel" aria-hidden="true">🛞</div>
+      <button id="kartItem" type="button">🎁 ITEM</button>
+      <div id="kartSteerBtns">
+        <button id="kartLeft" type="button" aria-label="Virar esquerda">◀</button>
+        <button id="kartRight" type="button" aria-label="Virar direita">▶</button>
+      </div>
+      <button id="kartCalib" type="button">◎ Calibrar volante reto</button>
+    </div>
+    <button id="kartGas" type="button">🏎️<br>ACELERAR</button>
+  </div>
   <div class="linha" id="linhaAcoes">
     <button id="recarregar" type="button">🔄 Recarregar</button>
     <button id="calibrar" type="button">◎ Calibrar centro</button>
@@ -113,6 +151,7 @@ var params = new URLSearchParams(location.search);
 var sala = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 var jogo = (params.get("jogo") || "").toLowerCase();
 var ehTenis = jogo === "tenis";
+var ehKart = jogo === "kart";
 var ehControle = !!jogo;
 var shootSeq = 0, calibSeq = 0, shootUpSeq = 0;
 var sess = Math.random().toString(36).slice(2, 10); // recarregou = sessao nova
@@ -129,8 +168,8 @@ if (ehControle) {
       "Girar o celular <b>mira</b>; o botão grande <b>carrega a força</b> e, tocando de novo, <b>taca</b>.",
       "🎱 CARREGAR / TACAR"],
     kart: ["Celular volante — Kart Capivara", "📱 Celular volante 🏎️",
-      "Girar o celular como <b>volante</b> vira o kart; inclinar pra frente/trás <b>acelera/freia</b>; o botão grande <b>usa o item</b>.",
-      "🎁 USAR ITEM"]
+      "Deita o celular na <b>horizontal</b> e gira como <b>volante</b> (esquerda/direita). <b>ACELERAR</b> e <b>FREAR</b> são os pedais na tela; <b>ITEM</b> usa o item. Não precisa apontar pra TV.",
+      "🎁 ITEM"]
   }[jogo] || ["Celular controle", "📱 Celular controle 🎮",
       "Mexer o celular move; o botão grande faz a <b>ação</b> do jogo. Balanço fraco/forte muda a força.",
       "🎮 AÇÃO"];
@@ -138,15 +177,33 @@ if (ehControle) {
   if(ACOES[jogo])rotulos[3]=ACOES[jogo];
   document.title = rotulos[0];
   document.querySelector("h1").textContent = rotulos[1];
-  document.querySelector(".aviso").innerHTML =
-    "Segura o celular <b>firme com as duas mãos</b>, apontando pra tela. " +
-    "Aponta pro <b>meio da tela</b> e toca em <b>Calibrar centro</b> antes de jogar. " +
-    rotulos[2];
+  document.querySelector(".aviso").innerHTML = ehKart
+    ? rotulos[2] + " Segura <b>reto</b> e toca em <b>Calibrar volante reto</b>."
+    : "Segura o celular <b>firme com as duas mãos</b>, apontando pra tela. " +
+      "Aponta pro <b>meio da tela</b> e toca em <b>Calibrar centro</b> antes de jogar. " +
+      rotulos[2];
+  if (ehKart) document.body.classList.add("kart");
   $("atirar").textContent = rotulos[3];
   $("recarregar").style.display = "none";
   $("linhaStartCoin").style.display = "none";
 }
 var peer = null, conn = null, conectado = false;
+/* Kart: pedais na tela + volante pela gravidade no plano da tela
+   (funciona deitado na horizontal, sem apontar pra TV) */
+var kart = { gas: 0, brake: 0, itemSeq: 0, steer: 0, wheelDeg: 0,
+             centerDeg: null, btnSteer: 0 };
+function kartWrapDeg(d) { d = (d + 540) % 360; if (d < 0) d += 360; return d - 180; }
+function kartWheelFromOrientation(beta, gamma) {
+  var b = beta * Math.PI / 180, g = gamma * Math.PI / 180;
+  var gx = -Math.cos(b) * Math.sin(g), gy = Math.sin(b);
+  return Math.atan2(gx, gy) * 180 / Math.PI;
+}
+function kartSteerFromWheel(wheelDeg, centerDeg) {
+  var delta = kartWrapDeg(wheelDeg - centerDeg);
+  var steer = -delta / 38;
+  if (Math.abs(steer) < 0.06) steer = 0;
+  return Math.max(-1, Math.min(1, steer));
+}
 var sensorOn = false, gotEvent = false, ultimaOrientacao = null;
 var ultimoEnvio = 0, retryTimer = null;
 
@@ -166,10 +223,17 @@ function enviarOrientacao(forcado) {
   var agora = Date.now();
   if (!forcado && agora - ultimoEnvio < 33) return;
   ultimoEnvio = agora;
-  if (ehControle)
-    enviar({ alpha: ultimaOrientacao.alpha, beta: ultimaOrientacao.beta,
+  if (ehControle) {
+    var payload = { alpha: ultimaOrientacao.alpha, beta: ultimaOrientacao.beta,
              gamma: ultimaOrientacao.gamma,
-             shootSeq: shootSeq, shootUpSeq: shootUpSeq, calibSeq: calibSeq, sess: sess, tap: 0, ts: agora });
+             shootSeq: shootSeq, shootUpSeq: shootUpSeq, calibSeq: calibSeq, sess: sess, tap: 0, ts: agora };
+    if (ehKart) {
+      payload.kartSteer = kart.btnSteer || kart.steer;
+      payload.kartGas = kart.gas; payload.kartBrake = kart.brake;
+      payload.kartItemSeq = kart.itemSeq; payload.kartWheelDeg = kart.wheelDeg;
+    }
+    enviar(payload);
+  }
   else
     enviar({ type: "aim", alpha: ultimaOrientacao.alpha,
              beta: ultimaOrientacao.beta,
@@ -274,10 +338,20 @@ function ligarSensor() {
     if (ev.alpha === null && ev.beta === null) return;
     ultimaOrientacao = { alpha: ev.alpha || 0, beta: ev.beta || 0,
                          gamma: ev.gamma || 0 };
+    if (ehKart) {
+      kart.wheelDeg = kartWheelFromOrientation(ultimaOrientacao.beta,
+                                                ultimaOrientacao.gamma);
+      if (kart.centerDeg === null) kart.centerDeg = kart.wheelDeg;
+      kart.steer = kartSteerFromWheel(kart.wheelDeg, kart.centerDeg);
+      var kw = $("kartWheel");
+      if (kw) kw.style.transform =
+        "rotate(" + ((kart.btnSteer || kart.steer) * 70) + "deg)";
+    }
     if (!gotEvent) {
       gotEvent = true;
-      $("atirar").style.display = "block";
-      $("linhaAcoes").style.display = "flex";
+      if (ehKart) { $("kartPad").style.display = "grid"; }
+      else { $("atirar").style.display = "block";
+        $("linhaAcoes").style.display = "flex"; }
       if (!ehControle) $("linhaStartCoin").style.display = "flex";
       $("ativar").style.display = "none";
       status(conectado
@@ -328,9 +402,10 @@ $("ativar").addEventListener("click", function () {
 
 
 function mostrarControles(modo){
-  $("atirar").style.display="block";$("linhaAcoes").style.display="flex";
+  if(ehKart){$("kartPad").style.display="grid";}
+  else{$("atirar").style.display="block";$("linhaAcoes").style.display="flex";}
   if(!ehControle)$("linhaStartCoin").style.display="flex";
-  if(modo==="dedo"){$("pad").style.display="block";$("usarDedo").style.display="none";}
+  if(modo==="dedo"){if(!ehKart)$("pad").style.display="block";$("usarDedo").style.display="none";}
 }
 $("usarDedo").addEventListener("click",function(){
   mostrarControles("dedo");
@@ -356,6 +431,42 @@ function botao(id, tipo, vibra) {
     if (!ok)
       status("Ainda não conectou no PC — o toque não foi. " +
         "Confira a página do QR aberta no PC.");
+  });
+}
+function kartEnviarAgora() {
+  if (!ultimaOrientacao)
+    ultimaOrientacao = { alpha: 0, beta: 0, gamma: -90 };
+  gotEvent = true;
+  enviarOrientacao(true);
+}
+function kartHold(id, prop, valor) {
+  var el = $(id);
+  function on(ev) { ev.preventDefault(); kart[prop] = valor;
+    el.classList.add("pressed");
+    if (navigator.vibrate) navigator.vibrate(12); kartEnviarAgora(); }
+  function off(ev) { if (ev) ev.preventDefault();
+    if (kart[prop] === valor) kart[prop] = 0;
+    el.classList.remove("pressed"); kartEnviarAgora(); }
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+}
+if (ehKart) {
+  kartHold("kartGas", "gas", 1);
+  kartHold("kartBrake", "brake", 1);
+  kartHold("kartLeft", "btnSteer", -1);
+  kartHold("kartRight", "btnSteer", 1);
+  $("kartItem").addEventListener("pointerdown", function (ev) {
+    ev.preventDefault(); kart.itemSeq++;
+    if (navigator.vibrate) navigator.vibrate(25);
+    kartEnviarAgora();
+  });
+  $("kartCalib").addEventListener("pointerdown", function (ev) {
+    ev.preventDefault(); kart.centerDeg = kart.wheelDeg; kart.steer = 0;
+    calibSeq++; kartEnviarAgora();
+    status("Volante reto calibrado. Deita o celular e gira pra virar!", "ok");
   });
 }
 botao("atirar", "shoot", 25);
